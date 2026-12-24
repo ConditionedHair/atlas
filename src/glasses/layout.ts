@@ -7,15 +7,15 @@
 //   ├─────────────────────────────┴─────────────────────────────┤ 112
 //   │ debug (text 576×32): fix age, accuracy  (long-press)      │ 144
 //   ├───────────────────────────────────────────────────────────┤
-//   │ reserved: map strip, 2 × image 288×144 (Phase 3)          │
+//   │ map strip: mapLeft + mapRight (2 × image 288×144)         │
 //   └───────────────────────────────────────────────────────────┘ 288
 //
 // Text containers can't change font size, so the large speed is drawn on a
 // canvas and pushed as an image. A full-screen text container underneath
-// captures input. Budget: 3 text + 2 images now; Phase 3 adds 2 images,
-// which uses all 4 image slots.
+// captures input. Budget: 3 text + 4 images, which uses all 4 image slots.
 
 import { ImageContainerProperty, MenuContainerProperty, MenuItemProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
+import { STRIP_HEIGHT } from '../map/strip'
 import { boldFont, context2d } from './canvas'
 import type { HudModel } from './hud'
 import type { MenuEntry } from './menu'
@@ -26,6 +26,8 @@ export const SCREEN_HEIGHT = 288
 export const HUD_WIDTH = 288
 export const HUD_HEIGHT = 112
 export const STRIP_TOP = 144
+/** the widest image container the SDK allows */
+export const STRIP_HALF_WIDTH = 288
 const GAP = 4
 const RIGHT_COLUMN = HUD_WIDTH + GAP
 
@@ -40,6 +42,8 @@ export const CONTAINERS = {
   turn: { id: 3, name: 'turn' },
   road: { id: 4, name: 'road' },
   debug: { id: 5, name: 'debug' },
+  mapLeft: { id: 6, name: 'mapLeft' },
+  mapRight: { id: 7, name: 'mapRight' },
 } as const satisfies Record<string, Container>
 
 interface Box {
@@ -103,6 +107,8 @@ export function buildPage(menu: MenuEntry[], road: string, debug: string): PageL
   const imageObject = [
     imageContainer(CONTAINERS.hud, { x: 0, y: 0, width: HUD_WIDTH, height: HUD_HEIGHT }),
     imageContainer(CONTAINERS.turn, { x: RIGHT_COLUMN, y: 0, width: TURN_WIDTH, height: TURN_HEIGHT }),
+    imageContainer(CONTAINERS.mapLeft, { x: 0, y: STRIP_TOP, width: STRIP_HALF_WIDTH, height: STRIP_HEIGHT }),
+    imageContainer(CONTAINERS.mapRight, { x: STRIP_HALF_WIDTH, y: STRIP_TOP, width: STRIP_HALF_WIDTH, height: STRIP_HEIGHT }),
   ]
   const menuObject = new MenuContainerProperty({
     menuItems: menu.map(entry => new MenuItemProperty({ itemID: entry.id, itemName: entry.label })),

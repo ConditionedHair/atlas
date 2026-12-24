@@ -1,4 +1,4 @@
-// Atlas — Phase 2: speed + limit HUD with turn-by-turn navigation.
+// Atlas — Phase 3: speed + limit HUD, turn-by-turn navigation and a map strip.
 //
 // Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
 // context menu = start a saved trip, end it, or switch route.
@@ -19,6 +19,7 @@ import { startFakeLocation, startFakeRoute } from './location/fake'
 import type { LatLon } from './location/geo'
 import { MotionTracker, toFix, type Fix, type Motion } from './location/motion'
 import { FakeLocationSource, PhoneLocationSource, type LocationSource } from './location/source'
+import { MapStrip } from './map/map-strip'
 import type { Destination, Profile } from './nav/directions'
 import { Navigator } from './nav/navigator'
 import { makePlace, resolvePlace, search, type Place } from './nav/places'
@@ -74,6 +75,7 @@ class AtlasApp {
   private readonly motionTracker = new MotionTracker()
   private readonly limits: SpeedLimitService
   private readonly navigator: Navigator
+  private readonly map: MapStrip
   private readonly screen: GlassesScreen
   private readonly phoneActions: PhoneActions
   private readonly location: LocationSource
@@ -93,7 +95,8 @@ class AtlasApp {
     this.limits = new SpeedLimitService(config.forcedLimit ? undefined : this.token)
     this.navigator = new Navigator(this.token, () => void this.render())
     this.navigator.profile = saved.profile
-    this.screen = new GlassesScreen(bridge)
+    this.map = new MapStrip(this.token, () => void this.render())
+    this.screen = new GlassesScreen(bridge, config.stripIntervalMs ?? undefined)
     this.location = this.createLocationSource()
     this.phoneActions = {
       toggleUnits: () => void this.toggleUnits(),
@@ -163,10 +166,19 @@ class AtlasApp {
         road: this.roadText(),
         debug: this.showDebug ? this.debugText() : '',
       }))
+      this.updateMap()
       this.renderPhone()
     } finally {
       this.rendering = false
     }
+  }
+
+  /** Not awaited by `render`: the map must never hold up speed and turns. */
+  private updateMap(): void {
+    if (!this.lastFix) return // the road box says "Waiting for GPS…"
+    const { route, progress } = this.navigator
+    const frame = this.map.frame({ position: this.lastFix, ...this.motion, route, along: progress?.along ?? 0 })
+    void this.screen.updateStrip(frame)
   }
 
   private renderPhone(): void {
@@ -224,6 +236,7 @@ class AtlasApp {
       limitSource: this.config.forcedLimit ? 'forced' : this.isOnDrivingRoute() ? 'route' : 'matching',
       limit: this.limits.snapshot,
       routeOffset: this.navigator.progress?.offset ?? null,
+      map: { status: this.map.status, frameMs: this.screen.stripMs },
       fake: this.config.fakeMode !== null,
     })
   }

@@ -30,6 +30,11 @@ export function PhonePage({ view, actions }: PhonePageProps) {
       <p class="dim">
         Glasses: tap switches units, long-press shows the debug line, double-tap exits. The context menu starts and ends trips.
       </p>
+      <p class="dim">
+        <a href="https://www.mapbox.com/about/maps" target="_blank" rel="noopener">© Mapbox</a>{' '}
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>{' '}
+        <a href="https://apps.mapbox.com/feedback/" target="_blank" rel="noopener">Improve this map</a>
+      </p>
     </main>
   )
 }

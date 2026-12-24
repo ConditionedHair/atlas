@@ -1,10 +1,12 @@
 // The glasses page: creates it, and re-sends only the parts that changed.
 
 import { CreateStartUpPageContainer, RebuildPageContainer, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
-import { canvasToPng } from './canvas'
+import { drawStrip, type StripFrame } from '../map/strip'
+import { STRIP_TIMING, StripThrottle } from '../map/strip-throttle'
+import { canvasToPng, sliceCanvas } from './canvas'
 import { DisplayQueue } from './display-queue'
 import { hudKey, type HudModel } from './hud'
-import { CONTAINERS, buildPage, drawHud, type Container } from './layout'
+import { CONTAINERS, STRIP_HALF_WIDTH, buildPage, drawHud, type Container } from './layout'
 import type { MenuAction, MenuEntry } from './menu'
 import { drawTurn, turnKey, type TurnModel } from './turn'
 
@@ -26,14 +28,19 @@ export class GlassesScreen {
   private readonly display: DisplayQueue
   private readonly hudCanvas = document.createElement('canvas')
   private readonly turnCanvas = document.createElement('canvas')
+  private readonly stripCanvas = document.createElement('canvas')
+  private readonly stripThrottle: StripThrottle
   private readonly sentText = new Map<number, string>()
   private sentHud = ''
   private sentTurn = ''
+  /** how long the last map frame took on the link */
+  stripMs: number | null = null
   private menu: MenuEntry[] = []
   private menuKey = ''
 
-  constructor(private readonly bridge: EvenAppBridge) {
+  constructor(private readonly bridge: EvenAppBridge, minStripIntervalMs = STRIP_TIMING.minIntervalMs) {
     this.display = new DisplayQueue(bridge)
+    this.stripThrottle = new StripThrottle({ ...STRIP_TIMING, minIntervalMs: minStripIntervalMs })
   }
 
   async create(menu: MenuEntry[], text: ScreenText): Promise<void> {
@@ -69,6 +76,33 @@ export class GlassesScreen {
     this.sendText(CONTAINERS.debug, text.debug)
   }
 
+  /**
+   * Sends the map strip if it is due. It has background priority: speed, turn
+   * and text wait for at most the one half that is already on its way.
+   */
+  async updateStrip(frame: StripFrame, now = Date.now()): Promise<void> {
+    if (!this.stripThrottle.isDue(frame, now)) return
+    this.stripThrottle.start(frame, now)
+    let linkMs: number | null = null
+    try {
+      drawStrip(this.stripCanvas, frame)
+      const [left, right] = await Promise.all([
+        this.sendStripHalf(CONTAINERS.mapLeft, 0),
+        this.sendStripHalf(CONTAINERS.mapRight, STRIP_HALF_WIDTH),
+      ])
+      if (left !== null && right !== null) this.stripMs = linkMs = left + right
+    } catch (error) {
+      console.error('map strip failed', error)
+    } finally {
+      this.stripThrottle.finish(linkMs)
+    }
+  }
+
+  private async sendStripHalf(container: Container, x: number): Promise<number | null> {
+    const png = await canvasToPng(sliceCanvas(this.stripCanvas, x, STRIP_HALF_WIDTH))
+    return this.display.image(container.id, container.name, png, 'background')
+  }
+
   /** The menu belongs to the page, so changing it means rebuilding the page. */
   private syncMenu(menu: MenuEntry[], text: ScreenText): void {
     const key = menuKeyOf(menu)
@@ -87,6 +121,7 @@ export class GlassesScreen {
     // A rebuilt page has empty images.
     this.sentHud = ''
     this.sentTurn = ''
+    this.stripThrottle.invalidate()
   }
 
   /** Resolves once the image is queued, not once it is on the glasses. */

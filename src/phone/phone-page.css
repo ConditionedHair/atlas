@@ -34,6 +34,7 @@ form input { flex: 1 1 160px; min-width: 0; }
 
 .row-text { flex: 1; min-width: 0; }
 .dim { color: #a5a5a5; font-size: 13px; }
+.dim a { color: inherit; }
 .speed { font-size: 56px; font-weight: 700; }
 .speed.over { color: #ff6b6b; }
 .trip { font-size: 18px; margin: 8px 0; white-space: pre-line; }

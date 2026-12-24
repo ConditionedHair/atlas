@@ -156,4 +156,10 @@ describe('saved places', () => {
     expect(root.textContent).toContain("Can't find it")
     expect(find<HTMLInputElement>('Place name').value).toBe('Home')
   })
+
+  it('credits the map data', () => {
+    show()
+    const links = [...root.querySelectorAll('a')].map(link => link.textContent)
+    expect(links).toEqual(['© Mapbox', '© OpenStreetMap', 'Improve this map'])
+  })
 })

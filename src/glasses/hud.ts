@@ -9,12 +9,14 @@ export interface HudModel {
   /** limit in display units, '--' when unknown, 'NL' (no limit) when none */
   limit: string
   over: boolean
+  /** arrival time, or '' without a trip */
+  arrival: string
 }
 
 /** Over the limit by more than this (display units) lights the indicator. */
 export const OVER_TOLERANCE = 2
 
-export function hudModel(metresPerSecond: number | null, limit: SpeedLimit, units: Units): HudModel {
+export function hudModel(metresPerSecond: number | null, limit: SpeedLimit, units: Units, arrival = ''): HudModel {
   const speed = metresPerSecond === null ? null : speedIn(metresPerSecond, units)
   let limitText = '--'
   let over = false
@@ -25,7 +27,7 @@ export function hudModel(metresPerSecond: number | null, limit: SpeedLimit, unit
   } else if (limit.kind === 'none') {
     limitText = 'NL'
   }
-  return { speed: speed === null ? '--' : String(speed), unit: unitLabel(units), limit: limitText, over }
+  return { speed: speed === null ? '--' : String(speed), unit: unitLabel(units), limit: limitText, over, arrival }
 }
 
 export const hudKey = (model: HudModel): string => JSON.stringify(model)

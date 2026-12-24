@@ -1,10 +1,10 @@
-// How much road the strip shows: more at higher speed.
+// How much road the map shows: more at higher speed.
 
 /** From close to wide. `upTo` is the highest speed (m/s) a scale is used for. */
 export const SCALES = [
-  { metresPerPixel: 1, upTo: 4 }, // walking
-  { metresPerPixel: 2, upTo: 19 }, // city, up to about 42 mph
-  { metresPerPixel: 4, upTo: Infinity },
+  { metresPerPixel: 1.5, upTo: 4 }, // walking
+  { metresPerPixel: 3, upTo: 19 }, // city, up to about 42 mph
+  { metresPerPixel: 6, upTo: Infinity },
 ] as const
 
 /** A stop at a light is usually shorter than this, so it doesn't zoom in. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { debugText, roadText, type TripState } from '../../src/glasses/status-text'
+import { debugText, messageText, roadText, type TripState } from '../../src/glasses/status-text'
 import { RouteTracker } from '../../src/nav/progress'
 import { at, route } from '../nav/fixtures'
 
@@ -26,6 +26,17 @@ describe('roadText', () => {
     const progress = new RouteTracker(route()).update(at(0, 500), 12, 0)
     const now = new Date(2026, 0, 1, 9, 5).getTime() // 3 min left
     expect(roadText(trip({ state: 'navigating', progress }), cruise, 'kmh', now)).toBe('Second Ave\n3 min  1.5 km  9:08')
+  })
+})
+
+describe('messageText', () => {
+  it('stays empty while the panels say it all', () => {
+    expect(messageText(trip(), cruise, 'mph')).toBe('')
+    expect(messageText(trip({ state: 'navigating' }), cruise, 'mph')).toBe('')
+  })
+  it('speaks up when something needs saying', () => {
+    expect(messageText(trip(), { ...cruise, hasFix: false }, 'mph')).toBe('Waiting for GPS…')
+    expect(messageText(trip({ state: 'rerouting' }), cruise, 'mph')).toBe('Off route\nRerouting…')
   })
 })
 

@@ -1,4 +1,4 @@
-// Atlas — Phase 3: speed + limit HUD, turn-by-turn navigation and a map strip.
+// Atlas — Phase 3: speed + limit HUD, turn-by-turn navigation and a map.
 //
 // Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
 // context menu = start a saved trip, end it, or switch route.
@@ -6,12 +6,12 @@
 
 import { waitForEvenAppBridge, type AppLocation, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
 import { parseConfig, type AppConfig } from './config'
-import { clipLine, formatClock } from './format'
+import { arrivalTime, clipLine, formatClock } from './format'
 import { hudModel, type HudModel } from './glasses/hud'
 import { gestureOf } from './glasses/input'
 import { buildMenu, type MenuEntry } from './glasses/menu'
 import { GlassesScreen } from './glasses/screen'
-import { debugText, roadText } from './glasses/status-text'
+import { debugText, messageText, roadText, type CruiseState } from './glasses/status-text'
 import { NO_TURN, turnModel, type TurnModel } from './glasses/turn'
 import { UNKNOWN_LIMIT, type SpeedLimit } from './limit/maxspeed'
 import { SpeedLimitService } from './limit/service'
@@ -19,7 +19,8 @@ import { startFakeLocation, startFakeRoute } from './location/fake'
 import type { LatLon } from './location/geo'
 import { MotionTracker, toFix, type Fix, type Motion } from './location/motion'
 import { FakeLocationSource, PhoneLocationSource, type LocationSource } from './location/source'
-import { MapStrip } from './map/map-strip'
+import { MapPanel } from './map/map-panel'
+import { predictPose } from './map/predict'
 import type { Destination, Profile } from './nav/directions'
 import { Navigator } from './nav/navigator'
 import { makePlace, resolvePlace, search, type Place } from './nav/places'
@@ -32,6 +33,8 @@ import {
 import { otherUnits, unitLabel, type Units } from './units'
 
 const RENDER_INTERVAL_MS = 1_000
+/** How often the map may move on; the frame throttle decides what is really sent. */
+const MAP_INTERVAL_MS = 100
 const NOTICE_MS = 4_000
 const LOOKUP_NOTICE_MS = 15_000
 const LOOKUP_ERROR_MS = 6_000
@@ -60,6 +63,8 @@ class AtlasApp {
   private places: Place[]
   private showDebug = false
   private lastFix: Fix | null = null
+  /** when `lastFix` arrived, by our own clock */
+  private lastFixAt = 0
   private motion: Motion = { speed: 0, heading: null }
   /** short-lived message shown on the glasses, e.g. "Saved" */
   private notice = { text: '', until: 0 }
@@ -69,13 +74,14 @@ class AtlasApp {
   private rendering = false
   private exiting = false
   private ticker: ReturnType<typeof setInterval> | undefined
+  private mapTicker: ReturnType<typeof setInterval> | undefined
 
   private readonly token: string | undefined
   private readonly lastPosition: LastPosition | null
   private readonly motionTracker = new MotionTracker()
   private readonly limits: SpeedLimitService
   private readonly navigator: Navigator
-  private readonly map: MapStrip
+  private readonly map: MapPanel
   private readonly screen: GlassesScreen
   private readonly phoneActions: PhoneActions
   private readonly location: LocationSource
@@ -95,8 +101,8 @@ class AtlasApp {
     this.limits = new SpeedLimitService(config.forcedLimit ? undefined : this.token)
     this.navigator = new Navigator(this.token, () => void this.render())
     this.navigator.profile = saved.profile
-    this.map = new MapStrip(this.token, () => void this.render())
-    this.screen = new GlassesScreen(bridge, config.stripIntervalMs ?? undefined)
+    this.map = new MapPanel(this.token, () => this.updateMap())
+    this.screen = new GlassesScreen(bridge, config.mapIntervalMs ?? undefined)
     this.location = this.createLocationSource()
     this.phoneActions = {
       toggleUnits: () => void this.toggleUnits(),
@@ -112,10 +118,11 @@ class AtlasApp {
   }
 
   async start(): Promise<void> {
-    await this.screen.create(this.menu(), { road: this.roadText(), debug: '' })
+    await this.screen.create(this.menu(), { message: this.messageText(), debug: '' })
     this.ready = true
     // Keeps fix age and staleness current even if fixes stop arriving.
     this.ticker = setInterval(() => void this.render(), RENDER_INTERVAL_MS)
+    this.mapTicker = setInterval(() => this.updateMap(), MAP_INTERVAL_MS)
     void this.render()
 
     if (!(await this.location.start())) this.tell('Location refused.\nCheck the permission.', LOCATION_REFUSED_MS)
@@ -126,13 +133,13 @@ class AtlasApp {
   // ── location ───────────────────────────────────────────────────────
 
   private createLocationSource(): LocationSource {
-    const { fakeMode, detour } = this.config
+    const { fakeMode, detour, fakeStart } = this.config
     const onLocation = (location: AppLocation) => this.onLocation(location)
     if (fakeMode === null) return new PhoneLocationSource(this.bridge, onLocation)
     return new FakeLocationSource(() =>
       fakeMode === 'route'
-        ? startFakeRoute(() => this.navigator.route, detour, onLocation)
-        : startFakeLocation(fakeMode, onLocation),
+        ? startFakeRoute(() => this.navigator.route, detour, onLocation, fakeStart ?? undefined)
+        : startFakeLocation(fakeMode, onLocation, fakeStart ?? undefined),
     )
   }
 
@@ -141,6 +148,7 @@ class AtlasApp {
     const fix = toFix(location)
     this.motion = this.motionTracker.update(fix)
     this.lastFix = fix
+    this.lastFixAt = Date.now()
     this.saveLastPosition(fix)
     void this.navigator.onFix(fix, this.motion)
     if (!this.isOnDrivingRoute()) void this.limits.onFix(fix).then(() => this.render())
@@ -163,22 +171,30 @@ class AtlasApp {
     this.rendering = true
     try {
       await this.screen.update(this.menu(), this.hudModel(), this.turnModel(), () => ({
-        road: this.roadText(),
+        message: this.messageText(),
         debug: this.showDebug ? this.debugText() : '',
       }))
-      this.updateMap()
       this.renderPhone()
     } finally {
       this.rendering = false
     }
   }
 
-  /** Not awaited by `render`: the map must never hold up speed and turns. */
+  /** Runs apart from `render`: the map must never hold up speed and turns. */
   private updateMap(): void {
-    if (!this.lastFix) return // the road box says "Waiting for GPS…"
-    const { route, progress } = this.navigator
-    const frame = this.map.frame({ position: this.lastFix, ...this.motion, route, along: progress?.along ?? 0 })
-    void this.screen.updateStrip(frame)
+    if (!this.ready || this.exiting || !this.lastFix) return
+    const { route, progress, state } = this.navigator
+    const pose = predictPose(
+      {
+        position: this.lastFix,
+        ...this.motion,
+        route: state === 'navigating' ? route : null,
+        along: progress?.along ?? 0,
+        offset: progress?.offset ?? Infinity,
+      },
+      Date.now() - this.lastFixAt,
+    )
+    void this.screen.updateMap(this.map.frame({ ...pose, speed: this.motion.speed, route }))
   }
 
   private renderPhone(): void {
@@ -202,7 +218,7 @@ class AtlasApp {
     renderPhonePage(this.root, view, this.phoneActions)
   }
 
-  /** Shows a short-lived message in the road box. */
+  /** Shows a short-lived message on the glasses. */
   private tell(text: string, durationMs = NOTICE_MS): void {
     this.notice = { text, until: Date.now() + durationMs }
     void this.render()
@@ -214,20 +230,37 @@ class AtlasApp {
   }
 
   private hudModel(): HudModel {
-    return this.lastFix
-      ? hudModel(this.motion.speed, this.currentLimit(), this.units)
-      : hudModel(null, UNKNOWN_LIMIT, this.units)
+    if (!this.lastFix) return hudModel(null, UNKNOWN_LIMIT, this.units)
+    const { state, progress } = this.navigator
+    const arrival = state === 'navigating' && progress ? arrivalTime(progress.remainingSeconds) : ''
+    return hudModel(this.motion.speed, this.currentLimit(), this.units, arrival)
   }
 
   private turnModel(): TurnModel {
-    const { state, progress } = this.navigator
-    return state === 'navigating' && progress ? turnModel(progress.next, progress.toNext, this.units) : NO_TURN
+    const { state, progress, destination } = this.navigator
+    if (state === 'idle') return { ...NO_TURN, street: this.limits.snapshot.road ?? '' }
+    if (state !== 'navigating' || !progress) return NO_TURN
+    const { next, toNext } = progress
+    const street = next?.type === 'arrive' ? destination?.name : next?.name
+    return turnModel(next, toNext, this.units, street)
   }
 
+  private currentNotice(): string {
+    return Date.now() < this.notice.until ? this.notice.text : ''
+  }
+
+  private cruiseState(): CruiseState {
+    return { hasFix: this.lastFix !== null, heading: this.motion.heading, road: this.limits.snapshot.road }
+  }
+
+  /** for the glasses */
+  private messageText(): string {
+    return this.currentNotice() || messageText(this.navigator, this.cruiseState(), this.units)
+  }
+
+  /** for the phone page */
   private roadText(): string {
-    if (this.notice.text && Date.now() < this.notice.until) return this.notice.text
-    const cruise = { hasFix: this.lastFix !== null, heading: this.motion.heading, road: this.limits.snapshot.road }
-    return roadText(this.navigator, cruise, this.units)
+    return this.currentNotice() || roadText(this.navigator, this.cruiseState(), this.units)
   }
 
   private debugText(): string {
@@ -236,7 +269,7 @@ class AtlasApp {
       limitSource: this.config.forcedLimit ? 'forced' : this.isOnDrivingRoute() ? 'route' : 'matching',
       limit: this.limits.snapshot,
       routeOffset: this.navigator.progress?.offset ?? null,
-      map: { status: this.map.status, frameMs: this.screen.stripMs },
+      map: { status: this.map.status, frameMs: this.screen.mapMs },
       fake: this.config.fakeMode !== null,
     })
   }
@@ -361,6 +394,7 @@ class AtlasApp {
   private async exit(): Promise<void> {
     this.exiting = true
     clearInterval(this.ticker)
+    clearInterval(this.mapTicker)
     await this.location.stop()
     await this.bridge.shutDownPageContainer(1)
   }

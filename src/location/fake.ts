@@ -9,13 +9,13 @@ import type { Route } from '../nav/directions'
 import { METRES_PER_DEGREE, bearing, haversine, toRadians, type LatLon } from './geo'
 import type { LocationListener } from './source'
 
-const START: LatLon = { lat: 40.758, lon: -73.9855 }
+const DEFAULT_START: LatLon = { lat: 40.758, lon: -73.9855 }
 
-export function startFakeLocation(mode: string, onLocation: LocationListener): () => void {
+export function startFakeLocation(mode: string, onLocation: LocationListener, start = DEFAULT_START): () => void {
   const drive = mode === 'drive'
   const radius = drive ? 600 : 200 // m
   const mps = drive ? 14 : 1.4
-  const metresPerDegreeLon = METRES_PER_DEGREE * Math.cos(toRadians(START.lat))
+  const metresPerDegreeLon = METRES_PER_DEGREE * Math.cos(toRadians(start.lat))
   let a = 0
   let seed = 7
   /** repeatable noise in [-1, 1) */
@@ -31,8 +31,8 @@ export function startFakeLocation(mode: string, onLocation: LocationListener): (
     last = now
     const jitter = 2
     onLocation({
-      latitude: START.lat + (radius * Math.cos(a) + jitter * random()) / METRES_PER_DEGREE,
-      longitude: START.lon + (radius * Math.sin(a) + jitter * random()) / metresPerDegreeLon,
+      latitude: start.lat + (radius * Math.cos(a) + jitter * random()) / METRES_PER_DEGREE,
+      longitude: start.lon + (radius * Math.sin(a) + jitter * random()) / metresPerDegreeLon,
       accuracy: 5,
       timestamp: now,
     })
@@ -49,9 +49,10 @@ export function startFakeRoute(
   getRoute: () => Route | null,
   detour: boolean,
   onLocation: LocationListener,
+  start = DEFAULT_START,
   mps = 12,
 ): () => void {
-  const pos: LatLon = { ...START }
+  const pos: LatLon = { ...start }
   let route: Route | null = null
   let along = 0
   let detourAt = Infinity

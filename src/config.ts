@@ -1,21 +1,25 @@
 // Launch settings from the URL and the environment.
 //
 // URL flags (testing): ?fake=1 | drive | route (simulated GPS), &detour=1 to
-// miss a turn, &go=<address or lat,lon> to start a trip at launch,
-// &fakelimit=25mph or 50 (km/h) to force a limit without a token, &stripms=2000
+// miss a turn, &from=<lat,lon> to start a simulated drive there, &go=<address or lat,lon> to start a trip at launch,
+// &fakelimit=25mph or 50 (km/h) to force a limit without a token, &mapms=2000
 // to set the shortest time between map frames.
 
 import type { SpeedLimit } from './limit/maxspeed'
+import type { LatLon } from './location/geo'
+import { parseLatLon } from './nav/places'
 
 export interface AppConfig {
   /** simulated GPS mode, or null for the real one */
   fakeMode: string | null
   detour: boolean
+  /** where simulated GPS starts, or null for the default */
+  fakeStart: LatLon | null
   /** destination of a trip to start at launch */
   destination: string | null
   forcedLimit: SpeedLimit | null
   /** shortest time between map frames, or null for the default */
-  stripIntervalMs: number | null
+  mapIntervalMs: number | null
   mapboxToken: string | undefined
 }
 
@@ -36,9 +40,10 @@ export function parseConfig(query: string, mapboxToken?: string): AppConfig {
   return {
     fakeMode: params.get('fake'),
     detour: params.has('detour'),
+    fakeStart: parseLatLon(params.get('from') ?? ''),
     destination: params.get('go'),
     forcedLimit: parseFakeLimit(params.get('fakelimit')),
-    stripIntervalMs: parseInterval(params.get('stripms')),
+    mapIntervalMs: parseInterval(params.get('mapms')),
     mapboxToken: mapboxToken?.trim() || undefined,
   }
 }

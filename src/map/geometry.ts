@@ -1,5 +1,5 @@
 // Map geometry as pure functions: Web Mercator, tile numbers, the heading-up
-// projection onto the strip, and the part of the route that is still ahead.
+// projection onto the map, and the part of the route that is still ahead.
 
 import { toRadians, type LatLon } from '../location/geo'
 import type { Route } from '../nav/directions'
@@ -10,7 +10,7 @@ export interface WorldPoint {
   y: number
 }
 
-/** Pixels on the strip, y pointing down. */
+/** Pixels on the map, y pointing down. */
 export interface ScreenPoint {
   x: number
   y: number
@@ -32,7 +32,7 @@ export interface MapView {
 const EQUATOR_METRES = 40_075_016.686
 /** Web Mercator ends here, where the world map is square. */
 const MAX_LATITUDE = 85.0511287798066
-/** Tiles this close outside the strip count as in view, so they load before they are needed. */
+/** Tiles this close outside the map count as in view, so they load before they are needed. */
 const LOAD_MARGIN_PX = 72
 /** spacing of the points that are checked when looking for tiles in view */
 const SAMPLE_PX = 36
@@ -54,11 +54,11 @@ export function worldTile({ x, y }: WorldPoint, zoom: number): TileId {
   }
 }
 
-/** Strip pixels per world unit at the centre's latitude. */
+/** Map pixels per world unit at the centre's latitude. */
 const pixelsPerWorld = ({ centre, metresPerPixel }: MapView): number =>
   (EQUATOR_METRES * Math.cos(toRadians(centre.lat))) / metresPerPixel
 
-/** Maps world points to the strip: the centre lands on `marker` and the heading points up. */
+/** Maps world points to the map image: the centre lands on `marker` and the heading points up. */
 export function createProjection(view: MapView, marker: ScreenPoint): (point: WorldPoint) => ScreenPoint {
   const centre = toWorld(view.centre)
   const scale = pixelsPerWorld(view)
@@ -74,7 +74,7 @@ export function createProjection(view: MapView, marker: ScreenPoint): (point: Wo
   }
 }
 
-/** Tiles under the strip and just outside it, the one under the marker first. */
+/** Tiles under the map and just outside it, the one under the marker first. */
 export function tilesInView(
   view: MapView,
   marker: ScreenPoint,

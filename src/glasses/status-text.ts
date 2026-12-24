@@ -1,6 +1,6 @@
 // The text lines of the HUD (road box and debug line), as plain functions.
 
-import { clipLine, formatClock, formatDistance, formatDuration } from '../format'
+import { arrivalTime, clipLine, formatDistance, formatDuration } from '../format'
 import type { LimitSnapshot, LimitStatus } from '../limit/service'
 import type { Fix } from '../location/motion'
 import type { TileStatus } from '../map/tiles'
@@ -23,7 +23,7 @@ export function cruiseText({ hasFix, heading, road }: CruiseState): string {
   return [clipLine(road ?? ''), direction].filter(Boolean).join('\n')
 }
 
-/** What the road box shows, with or without a trip. */
+/** The trip in words, for the phone page. */
 export function roadText(trip: TripState, cruise: CruiseState, units: Units, now = Date.now()): string {
   const destination = clipLine(trip.destination?.name ?? '')
   switch (trip.state) {
@@ -38,10 +38,16 @@ export function roadText(trip: TripState, cruise: CruiseState, units: Units, now
       if (!progress) return destination
       const { next, remaining, remainingSeconds } = progress
       const street = next?.type === 'arrive' ? destination : clipLine(next?.name || next?.instruction || '')
-      const eta = formatClock(new Date(now + remainingSeconds * 1000))
+      const eta = arrivalTime(remainingSeconds, now)
       return `${street}\n${formatDuration(remainingSeconds)}  ${formatDistance(remaining, units)}  ${eta}`
     }
   }
+}
+
+/** What the glasses add in words: only what the panels can't show. */
+export function messageText(trip: TripState, cruise: CruiseState, units: Units): string {
+  if (trip.state === 'navigating' || (trip.state === 'idle' && cruise.hasFix)) return ''
+  return roadText(trip, cruise, units)
 }
 
 const STATUS_TEXT: Record<LimitStatus, string> = {

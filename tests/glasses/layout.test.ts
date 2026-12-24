@@ -1,19 +1,45 @@
-import { CreateStartUpPageContainer, validateEvenHubPageContainer } from '@evenrealities/even_hub_sdk'
 import { describe, expect, it } from 'vitest'
-import { CONTAINERS, STRIP_TOP, buildPage } from '../../src/glasses/layout'
+import { CONTAINERS, SCREEN_HEIGHT, SCREEN_WIDTH, buildPage } from '../../src/glasses/layout'
 
 describe('buildPage', () => {
-  const page = buildPage([], 'road', 'debug')
+  const page = buildPage([], 'Hello', ' ')
+  const boxes = [...page.textObject, ...page.imageObject].map(item => ({
+    name: item.containerName ?? '',
+    left: item.xPosition ?? 0,
+    top: item.yPosition ?? 0,
+    right: (item.xPosition ?? 0) + (item.width ?? 0),
+    bottom: (item.yPosition ?? 0) + (item.height ?? 0),
+  }))
 
-  it('is a page the SDK accepts', () => {
-    expect(validateEvenHubPageContainer(new CreateStartUpPageContainer(page))).toMatchObject({ valid: true })
-  })
-  it('puts the two halves of the map side by side in the bottom half', () => {
-    const boxOf = (id: number) => {
-      const image = page.imageObject.find(candidate => candidate.containerID === id)
-      return [image?.xPosition, image?.yPosition, image?.width, image?.height]
+  it('fits the screen and the SDK image limits', () => {
+    for (const box of boxes) {
+      expect(Math.min(box.left, box.top)).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(SCREEN_WIDTH)
+      expect(box.bottom).toBeLessThanOrEqual(SCREEN_HEIGHT)
     }
-    expect(boxOf(CONTAINERS.mapLeft.id)).toEqual([0, STRIP_TOP, 288, 144])
-    expect(boxOf(CONTAINERS.mapRight.id)).toEqual([288, STRIP_TOP, 288, 144])
+    expect(page.imageObject.length).toBeLessThanOrEqual(4)
+    for (const { width = 0, height = 0 } of page.imageObject) {
+      expect(width).toBeLessThanOrEqual(288)
+      expect(height).toBeLessThanOrEqual(144)
+    }
+  })
+
+  it('draws the map as one image, so it cannot tear', () => {
+    expect(page.imageObject.filter(image => image.containerName?.startsWith('map'))).toHaveLength(1)
+  })
+
+  it('overlaps nothing except the input layer', () => {
+    const visible = boxes.filter(box => box.name !== CONTAINERS.events.name)
+    for (const a of visible) {
+      for (const b of visible) {
+        if (a === b) continue
+        const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+        expect(apart, `${a.name} and ${b.name}`).toBe(true)
+      }
+    }
+  })
+
+  it('captures input in the full-screen layer only', () => {
+    expect(page.textObject.filter(text => text.isEventCapture === 1).map(text => text.containerName)).toEqual(['events'])
   })
 })

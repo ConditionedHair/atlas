@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { MapStrip, type StripInput } from '../../src/map/map-strip'
+import { MapPanel, type MapInput } from '../../src/map/map-panel'
 import { SCALES } from '../../src/map/scale'
 import { route } from '../nav/fixtures'
 import { encodeTile } from './fixtures'
 
-const input = (over: Partial<StripInput> = {}): StripInput => ({
+const input = (over: Partial<MapInput> = {}): MapInput => ({
   position: { lat: 0.005, lon: 0.005 }, speed: 0, heading: null, route: null, along: 0, ...over,
 })
 const settle = () => new Promise(resolve => setTimeout(resolve, 5))
 const street = encodeTile([{ class: 'street', points: [[0, 0], [4096, 4096]] }])
 
-describe('MapStrip', () => {
+describe('MapPanel', () => {
   it('shows the roads around the position once they are loaded', async () => {
-    const strip = new MapStrip('pk.x', () => {}, async () => new Response(street))
+    const strip = new MapPanel('pk.x', () => {}, async () => new Response(street))
     expect(strip.frame(input(), 0)).toMatchObject({ tiles: [], notice: '' })
     await settle()
     const { tiles, view } = strip.frame(input(), 1)
@@ -21,7 +21,7 @@ describe('MapStrip', () => {
   })
 
   it('passes the heading, route and speed on', () => {
-    const strip = new MapStrip('pk.x', () => {}, () => new Promise(() => {}))
+    const strip = new MapPanel('pk.x', () => {}, () => new Promise(() => {}))
     const active = route()
     expect(strip.frame(input({ heading: 80, speed: 14, route: active, along: 50 }), 0)).toMatchObject({
       view: { heading: 80, metresPerPixel: SCALES[1].metresPerPixel }, route: active, along: 50,
@@ -29,18 +29,18 @@ describe('MapStrip', () => {
   })
 
   it('says why there is no map', async () => {
-    expect(new MapStrip(undefined, () => {}).frame(input(), 0).notice).toBe('No map: no Mapbox token')
+    expect(new MapPanel(undefined, () => {}).frame(input(), 0).notice).toBe('No map:\nno Mapbox token')
 
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const rejected = new MapStrip('pk.x', () => {}, async () => new Response('', { status: 401 }))
+    const rejected = new MapPanel('pk.x', () => {}, async () => new Response('', { status: 401 }))
     rejected.frame(input(), 0)
     await settle()
-    expect(rejected.frame(input(), 1).notice).toBe('No map: token rejected')
+    expect(rejected.frame(input(), 1).notice).toBe('No map:\ntoken rejected')
   })
 
   it('keeps showing cached roads without a notice when the connection drops', async () => {
     const fetchFn = vi.fn<typeof fetch>(async () => new Response(street))
-    const strip = new MapStrip('pk.x', () => {}, fetchFn)
+    const strip = new MapPanel('pk.x', () => {}, fetchFn)
     strip.frame(input(), 0)
     await settle()
     fetchFn.mockRejectedValue(new TypeError('Failed to fetch'))

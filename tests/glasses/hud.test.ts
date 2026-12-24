@@ -3,11 +3,11 @@ import { compass, hudModel } from '../../src/glasses/hud'
 
 describe('hudModel', () => {
   it('shows -- when the limit is unknown', () => {
-    expect(hudModel(13.4112, { kind: 'unknown' }, 'mph')).toEqual({ speed: '30', unit: 'mph', limit: '--', over: false })
+    expect(hudModel(13.4112, { kind: 'unknown' }, 'mph')).toEqual({ speed: '30', unit: 'mph', limit: '--', over: false, arrival: '' })
   })
   it('converts the limit to the display units and flags over-limit', () => {
     const m = hudModel(20, { kind: 'limit', value: 50, unit: 'km/h' }, 'mph') // 45 mph in a 30
-    expect(m).toEqual({ speed: '45', unit: 'mph', limit: '30', over: true })
+    expect(m).toEqual({ speed: '45', unit: 'mph', limit: '30', over: true, arrival: '' })
   })
   it('allows a small tolerance', () => {
     expect(hudModel(32 / 3.6, { kind: 'limit', value: 30, unit: 'km/h' }, 'kmh').over).toBe(false)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultUnits, limitIn, otherUnits, parseUnits, speedIn } from './units'
+import { defaultUnits, limitIn, otherUnits, parseUnits, speedIn, toKmh, toMph } from '../src/units'
 
 describe('units', () => {
   it('speedIn rounds m/s to display units', () => {
@@ -22,5 +22,12 @@ describe('units', () => {
     expect(parseUnits('mph')).toBe('mph')
     expect(parseUnits('')).toBeNull()
     expect(otherUnits('mph')).toBe('kmh')
+  })
+})
+
+describe('unit conversion', () => {
+  it('converts m/s to km/h and mph', () => {
+    expect(toKmh(10)).toBeCloseTo(36, 5)
+    expect(toMph(10)).toBeCloseTo(22.369, 3)
   })
 })

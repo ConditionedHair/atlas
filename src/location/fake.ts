@@ -5,21 +5,24 @@
 // Fixes carry no speed/heading so MotionTracker has to derive them, as on
 // phones that don't report course.
 
-import type { AppLocation } from '@evenrealities/even_hub_sdk'
-import { bearing, haversine } from './location'
-import type { LatLon, Route } from './nav/directions'
+import type { Route } from '../nav/directions'
+import { METRES_PER_DEGREE, bearing, haversine, toRadians, type LatLon } from './geo'
+import type { LocationListener } from './source'
 
-export function startFakeLocation(mode: string, onFix: (loc: AppLocation) => void): () => void {
+const START: LatLon = { lat: 40.758, lon: -73.9855 }
+
+export function startFakeLocation(mode: string, onLocation: LocationListener): () => void {
   const drive = mode === 'drive'
   const radius = drive ? 600 : 200 // m
   const mps = drive ? 14 : 1.4
-  const lat0 = 40.758
-  const lon0 = -73.9855
-  const mPerDegLat = 111195
-  const mPerDegLon = mPerDegLat * Math.cos((lat0 * Math.PI) / 180)
+  const metresPerDegreeLon = METRES_PER_DEGREE * Math.cos(toRadians(START.lat))
   let a = 0
   let seed = 7
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1
+  /** repeatable noise in [-1, 1) */
+  const random = () => {
+    seed = (seed * 16807) % 2147483647
+    return (seed / 2147483647) * 2 - 1
+  }
   let last = Date.now()
   const id = setInterval(() => {
     // Move by real elapsed time: a throttled timer must not look like slowing down.
@@ -27,9 +30,9 @@ export function startFakeLocation(mode: string, onFix: (loc: AppLocation) => voi
     a += (mps * (now - last)) / 1000 / radius
     last = now
     const jitter = 2
-    onFix({
-      latitude: lat0 + (radius * Math.cos(a) + jitter * rand()) / mPerDegLat,
-      longitude: lon0 + (radius * Math.sin(a) + jitter * rand()) / mPerDegLon,
+    onLocation({
+      latitude: START.lat + (radius * Math.cos(a) + jitter * random()) / METRES_PER_DEGREE,
+      longitude: START.lon + (radius * Math.sin(a) + jitter * random()) / metresPerDegreeLon,
       accuracy: 5,
       timestamp: now,
     })
@@ -43,9 +46,12 @@ export function startFakeLocation(mode: string, onFix: (loc: AppLocation) => voi
  * 200 m, so rerouting can be tested.
  */
 export function startFakeRoute(
-  getRoute: () => Route | null, detour: boolean, onFix: (loc: AppLocation) => void, mps = 12,
+  getRoute: () => Route | null,
+  detour: boolean,
+  onLocation: LocationListener,
+  mps = 12,
 ): () => void {
-  const pos: LatLon = { lat: 40.758, lon: -73.9855 }
+  const pos: LatLon = { ...START }
   let route: Route | null = null
   let along = 0
   let detourAt = Infinity
@@ -57,9 +63,9 @@ export function startFakeRoute(
     const d = (mps * (now - last)) / 1000
     last = now
     if (straight) {
-      const r = (straight.course * Math.PI) / 180
-      pos.lat += (d * Math.cos(r)) / 111195
-      pos.lon += (d * Math.sin(r)) / (111195 * Math.cos((pos.lat * Math.PI) / 180))
+      const r = toRadians(straight.course)
+      pos.lat += (d * Math.cos(r)) / METRES_PER_DEGREE
+      pos.lon += (d * Math.sin(r)) / (METRES_PER_DEGREE * Math.cos(toRadians(pos.lat)))
       straight.left -= d
       if (straight.left <= 0) straight = null
     } else {
@@ -73,34 +79,38 @@ export function startFakeRoute(
       if (route) {
         along = Math.min(route.distance, along + d)
         let i = 0
-        while (i < route.coords.length - 2 && route.cum[i + 1] <= along) i++
+        while (i < route.coords.length - 2 && route.cumDistance[i + 1] <= along) i++
         const [a, b] = [route.coords[i], route.coords[i + 1]]
         if (along >= detourAt) {
-          const k = Math.max(0, route.cum.findIndex(c => c >= detourAt) - 1)
+          const k = Math.max(0, route.cumDistance.findIndex(c => c >= detourAt) - 1)
           const [p, q] = [route.coords[k], route.coords[k + 1]]
-          straight = { left: 200, course: bearing(p.lat, p.lon, q.lat, q.lon) }
+          straight = { left: 200, course: bearing(p, q) }
           detoured = true
           detourAt = Infinity
           Object.assign(pos, q)
         } else {
-          const len = route.cum[i + 1] - route.cum[i]
-          const f = len > 0 ? Math.min(1, (along - route.cum[i]) / len) : 0
+          const len = route.cumDistance[i + 1] - route.cumDistance[i]
+          const f = len > 0 ? Math.min(1, (along - route.cumDistance[i]) / len) : 0
           pos.lat = a.lat + (b.lat - a.lat) * f
           pos.lon = a.lon + (b.lon - a.lon) * f
         }
       }
     }
-    onFix({ latitude: pos.lat, longitude: pos.lon, accuracy: 5, timestamp: now })
+    onLocation({ latitude: pos.lat, longitude: pos.lon, accuracy: 5, timestamp: now })
   }, 1000)
   return () => clearInterval(id)
 }
 
-function nearestAlong(r: Route, p: LatLon): number {
-  let best = 0
-  let bestD = Infinity
-  r.coords.forEach((c, i) => {
-    const d = haversine(c.lat, c.lon, p.lat, p.lon)
-    if (d < bestD) { bestD = d; best = r.cum[i] }
+/** Distance along the route of the coordinate closest to `pos`. */
+function nearestAlong(route: Route, pos: LatLon): number {
+  let along = 0
+  let closest = Infinity
+  route.coords.forEach((coord, i) => {
+    const distance = haversine(coord, pos)
+    if (distance < closest) {
+      closest = distance
+      along = route.cumDistance[i]
+    }
   })
-  return best
+  return along
 }

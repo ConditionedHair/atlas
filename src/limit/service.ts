@@ -2,14 +2,14 @@
 // Throttled: at most every ~10 s (and only if we moved), or sooner after a
 // 100 m move. Errors back off; a rejected token disables the service.
 
-import { haversine } from '../location'
-import { UNKNOWN, buildMatchUrl, limitFromMatching, type SpeedLimit, type TracePoint } from './maxspeed'
+import { haversine, type LatLon } from '../location/geo'
+import { UNKNOWN_LIMIT, buildMatchUrl, limitFromMatching, type SpeedLimit, type TracePoint } from './maxspeed'
 
 export type LimitStatus = 'no-token' | 'idle' | 'ok' | 'no-match' | 'offline' | 'error' | 'auth'
 
 export interface ThrottleState {
   lastQueryAt: number | null
-  lastQueryPos: { lat: number; lon: number } | null
+  lastQueryPos: LatLon | null
   /** no query before this time (backoff) */
   retryAt: number
 }
@@ -24,11 +24,11 @@ export const THROTTLE = {
   minMoveMetres: 20,
 }
 
-export function shouldQuery(s: ThrottleState, now: number, pos: { lat: number; lon: number }): boolean {
-  if (now < s.retryAt) return false
-  if (s.lastQueryAt === null || !s.lastQueryPos) return true
-  const since = now - s.lastQueryAt
-  const moved = haversine(s.lastQueryPos.lat, s.lastQueryPos.lon, pos.lat, pos.lon)
+export function shouldQuery(state: ThrottleState, now: number, pos: LatLon): boolean {
+  if (now < state.retryAt) return false
+  if (state.lastQueryAt === null || !state.lastQueryPos) return true
+  const since = now - state.lastQueryAt
+  const moved = haversine(state.lastQueryPos, pos)
   if (moved >= THROTTLE.jumpMetres && since >= THROTTLE.minGapMs) return true
   return since >= THROTTLE.intervalMs && moved >= THROTTLE.minMoveMetres
 }
@@ -39,11 +39,14 @@ export function pickTrace(history: TracePoint[], now: number, max = 12, minSpaci
   for (let i = history.length - 1; i >= 0 && out.length < max; i--) {
     const p = history[i]
     if (now - p.t > maxAgeMs) break
-    const prev = out[out.length - 1]
-    if (!prev) { out.push(p); continue }
+    const prev = out.at(-1)
+    if (!prev) {
+      out.push(p)
+      continue
+    }
     // timestamps go to whole seconds and must ascend
     if (Math.floor(prev.t / 1000) === Math.floor(p.t / 1000)) continue
-    if (haversine(prev.lat, prev.lon, p.lat, p.lon) >= minSpacing) out.push(p)
+    if (haversine(prev, p) >= minSpacing) out.push(p)
   }
   return out.reverse()
 }
@@ -62,19 +65,21 @@ export class SpeedLimitService {
   private inFlight = false
   private failures = 0
   private snap: LimitSnapshot
-  private fetchedAt: { lat: number; lon: number } | null = null
+  private fetchedAt: LatLon | null = null
 
   constructor(
     private readonly token: string | undefined,
-    private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+    private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
     /** a limit fetched further away than this (m) is dropped. Not time-based:
      *  waiting at a long light must not blank the limit. */
     private readonly staleMetres = 400,
   ) {
-    this.snap = { limit: UNKNOWN, road: null, status: token ? 'idle' : 'no-token', at: null }
+    this.snap = { limit: UNKNOWN_LIMIT, road: null, status: token ? 'idle' : 'no-token', at: null }
   }
 
-  get snapshot(): LimitSnapshot { return this.snap }
+  get snapshot(): LimitSnapshot {
+    return this.snap
+  }
 
   /** Feed every fix; resolves when a query (if one started) finishes. */
   async onFix(p: TracePoint, now = Date.now()): Promise<void> {
@@ -82,55 +87,53 @@ export class SpeedLimitService {
     if (this.trace.length > 120) this.trace = this.trace.slice(-60)
     this.expire(p)
     if (!this.token || this.snap.status === 'auth' || this.inFlight) return
-    const pts = pickTrace(this.trace, now)
-    if (pts.length < 2 || !shouldQuery(this.throttle, now, p)) return
+    const points = pickTrace(this.trace, now)
+    if (points.length < 2 || !shouldQuery(this.throttle, now, p)) return
     this.throttle.lastQueryAt = now
     this.throttle.lastQueryPos = { lat: p.lat, lon: p.lon }
     this.inFlight = true
     try {
-      await this.query(pts, now)
+      await this.query(points, this.token, now)
     } finally {
       this.inFlight = false
     }
   }
 
-  private async query(pts: TracePoint[], now: number) {
-    const last = pts[pts.length - 1]
+  private async query(points: TracePoint[], token: string, now: number): Promise<void> {
     let res: Response
     try {
-      res = await this.fetchFn(buildMatchUrl(pts, this.token!))
+      res = await this.fetchFn(buildMatchUrl(points, token))
     } catch {
       return this.fail('offline', now)
     }
     if (res.status === 401 || res.status === 403) {
-      this.snap = { ...this.snap, limit: UNKNOWN, status: 'auth' }
+      this.snap = { ...this.snap, limit: UNKNOWN_LIMIT, status: 'auth' }
       console.warn('Mapbox rejected the token (HTTP %d); speed limits are off.', res.status)
       return
     }
-    let json: unknown = null
-    try { json = await res.json() } catch { /* not JSON */ }
     if (!res.ok) return this.fail('error', now)
+    const json: unknown = await res.json().catch(() => null)
     this.failures = 0
-    const m = limitFromMatching(json)
-    if (!m) {
-      this.snap = { limit: UNKNOWN, road: null, status: 'no-match', at: now }
+    const match = limitFromMatching(json)
+    if (!match) {
+      this.snap = { limit: UNKNOWN_LIMIT, road: null, status: 'no-match', at: now }
       return
     }
-    this.fetchedAt = { lat: last.lat, lon: last.lon }
-    this.snap = { limit: m.limit, road: m.road, status: 'ok', at: now }
+    this.fetchedAt = points.at(-1) ?? null
+    this.snap = { ...match, status: 'ok', at: now }
   }
 
-  private fail(status: LimitStatus, now: number) {
+  private fail(status: LimitStatus, now: number): void {
     this.failures++
     this.throttle.retryAt = now + Math.min(120_000, 5_000 * 2 ** (this.failures - 1))
     this.snap = { ...this.snap, status }
   }
 
   /** Forget a limit once we have moved well away from where it was fetched. */
-  private expire(p: TracePoint) {
+  private expire(p: TracePoint): void {
     if (this.snap.limit.kind === 'unknown' || !this.fetchedAt) return
-    if (haversine(this.fetchedAt.lat, this.fetchedAt.lon, p.lat, p.lon) > this.staleMetres) {
-      this.snap = { ...this.snap, limit: UNKNOWN, road: null }
+    if (haversine(this.fetchedAt, p) > this.staleMetres) {
+      this.snap = { ...this.snap, limit: UNKNOWN_LIMIT, road: null }
     }
   }
 }

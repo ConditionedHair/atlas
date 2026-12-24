@@ -1,15 +1,15 @@
 // The trip state machine: get a route, follow it, reroute, arrive.
 
-import { haversine, type Fix, type Motion } from '../location'
-import { buildDirectionsUrl, parseDirections, type LatLon, type Profile, type Route } from './directions'
+import { asObject, asString } from '../json'
+import { haversine, type LatLon } from '../location/geo'
+import type { Fix, Motion } from '../location/motion'
+import { buildDirectionsUrl, parseDirections, type Destination, type Profile, type Route } from './directions'
 import { RouteTracker, type Progress } from './progress'
-
-export interface Destination extends LatLon { name: string }
 
 /** `waiting` = needs a first GPS fix or a retry; `failed` = won't retry by itself. */
 export type NavState = 'idle' | 'waiting' | 'routing' | 'navigating' | 'rerouting' | 'arrived' | 'failed'
 
-export const NAV = {
+export const NAV_TIMING = {
   minRerouteGapMs: 5_000,
   /** a reroute from the same place would return the same route */
   minRerouteMove: 30,
@@ -19,7 +19,7 @@ export const NAV = {
 
 export class Navigator {
   state: NavState = 'idle'
-  dest: Destination | null = null
+  destination: Destination | null = null
   routes: Route[] = []
   chosen = 0
   /** why the last request failed, for display */
@@ -39,16 +39,25 @@ export class Navigator {
   constructor(
     private readonly token: string | undefined,
     private readonly onChange: () => void = () => {},
-    private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+    private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
   ) {}
 
-  get progress(): Progress | null { return this.tracker?.progress ?? null }
-  get route(): Route | null { return this.tracker?.route ?? null }
-  get active(): boolean { return this.state !== 'idle' }
+  get progress(): Progress | null {
+    return this.tracker?.progress ?? null
+  }
 
-  async start(dest: Destination, now = Date.now()): Promise<void> {
+  get route(): Route | null {
+    return this.tracker?.route ?? null
+  }
+
+  /** A trip is set, whatever state it is in. */
+  get active(): boolean {
+    return this.state !== 'idle'
+  }
+
+  async start(destination: Destination, now = Date.now()): Promise<void> {
     this.reset()
-    this.dest = dest
+    this.destination = destination
     if (!this.token) return this.fail('No Mapbox token')
     this.state = 'waiting'
     this.onChange()
@@ -63,7 +72,7 @@ export class Navigator {
   private reset(): void {
     this.trip++
     this.state = 'idle'
-    this.dest = null
+    this.destination = null
     this.routes = []
     this.chosen = 0
     this.tracker = null
@@ -74,10 +83,12 @@ export class Navigator {
     this.error = ''
   }
 
-  choose(i: number): void {
-    if (!this.routes[i]) return
-    this.chosen = i
-    this.track(this.routes[i])
+  /** Switch to one of the alternative routes. */
+  choose(index: number): void {
+    const route = this.routes[index]
+    if (!route) return
+    this.chosen = index
+    this.track(route)
     this.onChange()
   }
 
@@ -85,36 +96,36 @@ export class Navigator {
     this.fix = fix
     this.motion = motion
     if (this.state === 'arrived') {
-      if (now - this.arrivedAt > NAV.arrivedShowMs) this.stop()
+      if (now - this.arrivedAt > NAV_TIMING.arrivedShowMs) this.stop()
       return
     }
     if (this.state === 'idle' || this.state === 'failed') return
     if (this.tracker) {
-      const p = this.tracker.update(fix, motion.speed, motion.heading)
-      if (p.arrived) {
+      const progress = this.tracker.update(fix, motion.speed, motion.heading)
+      if (progress.arrived) {
         this.trip++ // a reroute still in flight must not restart the trip
         this.inFlight = false
         this.state = 'arrived'
         this.arrivedAt = now
         return this.onChange()
       }
-      if (!p.offRoute) {
+      if (!progress.offRoute) {
         this.state = 'navigating'
         return
       }
       this.state = 'rerouting'
-      const l = this.lastRequest
-      const soon = l && now - l.t < NAV.minRerouteGapMs
-      const still = l && this.failures === 0 && haversine(l.lat, l.lon, fix.lat, fix.lon) < NAV.minRerouteMove
+      const last = this.lastRequest
+      const soon = last && now - last.t < NAV_TIMING.minRerouteGapMs
+      const still = last && this.failures === 0 && haversine(last, fix) < NAV_TIMING.minRerouteMove
       if (soon || still) return
     }
     await this.request(now)
   }
 
   private async request(now: number): Promise<void> {
-    if (this.inFlight || now < this.retryAt || !this.fix || !this.dest) return
+    if (this.inFlight || now < this.retryAt || !this.fix || !this.destination || !this.token) return
     const trip = this.trip
-    const { fix, dest } = this
+    const { fix, destination, token } = this
     this.inFlight = true
     this.lastRequest = { lat: fix.lat, lon: fix.lon, t: now }
     if (!this.tracker) this.state = 'routing'
@@ -126,11 +137,11 @@ export class Navigator {
     let status = 0
     try {
       const res = await this.fetchFn(
-        buildDirectionsUrl({ from: fix, to: dest, profile: this.profile, heading, alternatives: true }, this.token!),
+        buildDirectionsUrl({ from: fix, to: destination, profile: this.profile, heading, alternatives: true }, token),
       )
       status = res.status
-      const json = await res.json().catch(() => null)
-      code = json?.code ?? ''
+      const json: unknown = await res.json().catch(() => null)
+      code = asString(asObject(json).code)
       routes = parseDirections(json)
     } catch {
       code = 'offline'
@@ -149,7 +160,7 @@ export class Navigator {
     if ((code === 'NoRoute' || code === 'NoSegment' || status === 422) && !this.tracker) return this.fail('No route found')
     // Offline, rate limited or server error: keep any old route and try again.
     this.failures++
-    this.retryAt = now + Math.min(NAV.maxBackoffMs, 5_000 * 2 ** (this.failures - 1))
+    this.retryAt = now + Math.min(NAV_TIMING.maxBackoffMs, 5_000 * 2 ** (this.failures - 1))
     this.error = code === 'offline' ? 'Offline, retrying' : 'Route error, retrying'
     if (!this.tracker) this.state = 'waiting'
     this.onChange()
@@ -161,9 +172,9 @@ export class Navigator {
     this.state = 'navigating'
   }
 
-  private fail(why: string): void {
+  private fail(reason: string): void {
     this.state = 'failed'
-    this.error = why
+    this.error = reason
     this.onChange()
   }
 }

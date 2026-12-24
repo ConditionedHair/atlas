@@ -18,7 +18,7 @@ export class DisplayQueue {
   static readonly MIN_GAP_MS = 100
   private chain: Promise<void> = Promise.resolve()
   private lastImageAt = 0
-  private pendingImage = new Map<number, Uint8Array>()
+  private readonly pendingImage = new Map<number, Uint8Array>()
   /** rolling stats for the probe / tuning */
   readonly stats = { frames: 0, dropped: 0, failed: 0, lastMs: 0, avgMs: 0 }
 
@@ -31,16 +31,18 @@ export class DisplayQueue {
   }
 
   image(containerID: number, containerName: string, bytes: Uint8Array): Promise<void> {
-    if (this.pendingImage.has(containerID)) this.stats.dropped++
     const queued = this.pendingImage.has(containerID)
     this.pendingImage.set(containerID, bytes)
-    if (queued) return this.chain // the already-queued job will send the newest bytes
+    if (queued) {
+      this.stats.dropped++
+      return this.chain // the already-queued job will send the newest bytes
+    }
     return this.enqueue(async () => {
       const latest = this.pendingImage.get(containerID)
       this.pendingImage.delete(containerID)
       if (!latest) return
       const wait = this.lastImageAt + DisplayQueue.MIN_GAP_MS - performance.now()
-      if (wait > 0) await new Promise(r => setTimeout(r, wait))
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait))
       const start = performance.now()
       const result = await this.bridge.updateImageRawData(
         new ImageRawDataUpdate({ containerID, containerName, imageData: latest }),
@@ -63,24 +65,7 @@ export class DisplayQueue {
   }
 
   private enqueue(job: () => Promise<void>): Promise<void> {
-    this.chain = this.chain.then(job).catch(err => console.error('display job failed', err))
+    this.chain = this.chain.then(job).catch(error => console.error('display job failed', error))
     return this.chain
   }
-}
-
-/** Encode a canvas region as PNG bytes; the SDK converts PNG to 4-bit grey itself. */
-export async function canvasToPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
-  const blob: Blob = await new Promise((resolve, reject) =>
-    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
-  )
-  return new Uint8Array(await blob.arrayBuffer())
-}
-
-/** Copy one horizontal slice of a wide canvas into its own canvas (for 288-wide containers). */
-export function sliceCanvas(src: HTMLCanvasElement, x: number, width: number): HTMLCanvasElement {
-  const out = document.createElement('canvas')
-  out.width = width
-  out.height = src.height
-  out.getContext('2d')!.drawImage(src, x, 0, width, src.height, 0, 0, width, src.height)
-  return out
 }

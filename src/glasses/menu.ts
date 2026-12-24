@@ -1,46 +1,61 @@
 // The glasses' context menu: at most 10 items of at most 32 UTF-8 bytes.
 
-import { formatDuration } from './turn'
+import { formatDuration } from '../format'
 import type { Route } from '../nav/directions'
 import type { Place } from '../nav/places'
 
 export type MenuAction =
-  | { do: 'go'; place: Place }
-  | { do: 'route'; index: number }
-  | { do: 'end' }
-  | { do: 'save' }
+  | { type: 'go'; place: Place }
+  | { type: 'route'; index: number }
+  | { type: 'end' }
+  | { type: 'save' }
 
-export interface MenuEntry { id: number; label: string; action: MenuAction }
+export interface MenuEntry {
+  id: number
+  label: string
+  action: MenuAction
+}
+
+export interface MenuState {
+  /** a trip is running */
+  active: boolean
+  places: Place[]
+  routes: Route[]
+  /** index of the route in use */
+  chosen: number
+}
 
 export const MAX_ITEMS = 10
 const MAX_BYTES = 32
 
 /** Cut to `max` UTF-8 bytes without splitting a character. */
-export function clipBytes(s: string, max = MAX_BYTES): string {
-  const enc = new TextEncoder()
-  if (enc.encode(s).length <= max) return s
-  let out = ''
-  let n = 3 // the ellipsis
-  for (const ch of s) {
-    n += enc.encode(ch).length
-    if (n > max) break
-    out += ch
+export function clipBytes(text: string, max = MAX_BYTES): string {
+  const encoder = new TextEncoder()
+  if (encoder.encode(text).length <= max) return text
+  let clipped = ''
+  let bytes = encoder.encode('…').length
+  for (const char of text) {
+    bytes += encoder.encode(char).length
+    if (bytes > max) break
+    clipped += char
   }
-  return `${out.trimEnd()}…`
+  return `${clipped.trimEnd()}…`
 }
 
-export function buildMenu(s: { active: boolean; places: Place[]; routes: Route[]; chosen: number }): MenuEntry[] {
-  const items: { label: string; action: MenuAction }[] = []
-  if (s.active) {
-    items.push({ label: 'End route', action: { do: 'end' } })
-    s.routes.forEach((r, index) => {
-      if (index === s.chosen) return
-      const via = r.summary ? ` via ${r.summary}` : ''
-      items.push({ label: `${formatDuration(r.duration)}${via}`, action: { do: 'route', index } })
+export function buildMenu({ active, places, routes, chosen }: MenuState): MenuEntry[] {
+  const items: Omit<MenuEntry, 'id'>[] = []
+  if (active) {
+    items.push({ label: 'End route', action: { type: 'end' } })
+    routes.forEach((route, index) => {
+      if (index === chosen) return
+      const via = route.summary ? ` via ${route.summary}` : ''
+      items.push({ label: `${formatDuration(route.duration)}${via}`, action: { type: 'route', index } })
     })
   } else {
-    for (const place of s.places.slice(0, MAX_ITEMS - 1)) items.push({ label: `Go: ${place.name}`, action: { do: 'go', place } })
+    for (const place of places.slice(0, MAX_ITEMS - 1)) {
+      items.push({ label: `Go: ${place.name}`, action: { type: 'go', place } })
+    }
   }
-  if (items.length < MAX_ITEMS) items.push({ label: 'Save this spot', action: { do: 'save' } })
-  return items.map((x, i) => ({ id: i + 1, label: clipBytes(x.label), action: x.action }))
+  if (items.length < MAX_ITEMS) items.push({ label: 'Save this spot', action: { type: 'save' } })
+  return items.map(({ label, action }, index) => ({ id: index + 1, label: clipBytes(label), action }))
 }

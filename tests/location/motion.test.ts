@@ -1,29 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { MotionTracker, angleDiff, bearing, haversine, toKmh, toMph } from './location'
-
-describe('geo math', () => {
-  it('haversine: 1 degree of latitude is ~111 km', () => {
-    expect(haversine(0, 0, 1, 0)).toBeCloseTo(111195, -2)
-  })
-  it('bearing: due north/east/south/west', () => {
-    expect(bearing(0, 0, 1, 0)).toBeCloseTo(0, 5)
-    expect(bearing(0, 0, 0, 1)).toBeCloseTo(90, 5)
-    expect(bearing(1, 0, 0, 0)).toBeCloseTo(180, 5)
-    expect(bearing(0, 1, 0, 0)).toBeCloseTo(270, 5)
-  })
-  it('angleDiff wraps across north', () => {
-    expect(angleDiff(350, 10)).toBe(20)
-    expect(angleDiff(10, 350)).toBe(-20)
-    expect(angleDiff(0, 180)).toBe(180)
-  })
-})
+import { MotionTracker } from '../../src/location/motion'
 
 describe('MotionTracker', () => {
   // ~0.0001 deg lat ≈ 11.1 m
   const step = 0.0001
 
   it('derives speed and heading from movement when host gives none', () => {
-    const m = new MotionTracker(1) // alpha 1 = no smoothing
+    const m = new MotionTracker({ alpha: 1 }) // alpha 1 = no smoothing
     m.update({ lat: 0, lon: 0, t: 0 })
     const r = m.update({ lat: step, lon: 0, t: 1000 })
     expect(r.speed).toBeCloseTo(11.1, 0)
@@ -31,13 +14,13 @@ describe('MotionTracker', () => {
   })
 
   it('prefers host speed and heading when valid', () => {
-    const m = new MotionTracker(1)
+    const m = new MotionTracker({ alpha: 1 })
     const r = m.update({ lat: 0, lon: 0, t: 0, speed: 5, heading: 90 })
     expect(r).toEqual({ speed: 5, heading: 90 })
   })
 
   it('ignores invalid host values (-1) and freezes heading when stopped', () => {
-    const m = new MotionTracker(1)
+    const m = new MotionTracker({ alpha: 1 })
     m.update({ lat: 0, lon: 0, t: 0, speed: 10, heading: 45 })
     const r = m.update({ lat: 0, lon: 0, t: 1000, speed: 0, heading: -1 })
     expect(r.speed).toBe(0)
@@ -45,14 +28,14 @@ describe('MotionTracker', () => {
   })
 
   it('does not take a course from GPS jitter smaller than accuracy', () => {
-    const m = new MotionTracker(1, 0)
+    const m = new MotionTracker({ alpha: 1, minSpeed: 0 })
     m.update({ lat: 0, lon: 0, t: 0, accuracy: 20 })
     const r = m.update({ lat: step, lon: 0, t: 1000, accuracy: 20 })
     expect(r.heading).toBeNull()
   })
 
   it('smooths heading the short way across north', () => {
-    const m = new MotionTracker(0.5)
+    const m = new MotionTracker({ alpha: 0.5 })
     m.update({ lat: 0, lon: 0, t: 0, speed: 10, heading: 350 })
     const r = m.update({ lat: 0, lon: 0, t: 1000, speed: 10, heading: 10 })
     expect(r.heading).toBeCloseTo(0, 5)
@@ -116,16 +99,9 @@ describe('MotionTracker course window', () => {
   })
 
   it('skips duplicate or out-of-order fixes', () => {
-    const m = new MotionTracker(1)
+    const m = new MotionTracker({ alpha: 1 })
     m.update({ lat: 0, lon: 0, t: 1000, speed: 3 })
     const r = m.update({ lat: 1, lon: 1, t: 1000 })
     expect(r.speed).toBe(3)
-  })
-})
-
-describe('unit conversion', () => {
-  it('converts m/s to km/h and mph', () => {
-    expect(toKmh(10)).toBeCloseTo(36, 5)
-    expect(toMph(10)).toBeCloseTo(22.369, 3)
   })
 })

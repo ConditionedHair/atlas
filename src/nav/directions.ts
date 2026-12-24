@@ -1,11 +1,15 @@
 // Mapbox Directions v5: request URL and parsing into a flat, trackable route.
 // Annotations need overview=full; maxspeed exists only on driving profiles.
 
-import { haversine } from '../location'
-import { UNKNOWN, parseMaxspeed, type SpeedLimit } from '../limit/maxspeed'
+import { asArray, asObject, asString, isFiniteNumber } from '../json'
+import { parseMaxspeed, type SpeedLimit } from '../limit/maxspeed'
+import { haversine, type LatLon } from '../location/geo'
 
 export type Profile = 'driving-traffic' | 'cycling' | 'walking'
-export interface LatLon { lat: number; lon: number }
+
+export interface Destination extends LatLon {
+  name: string
+}
 
 export interface Step {
   type: string
@@ -22,7 +26,7 @@ export interface Step {
 export interface Route {
   coords: LatLon[]
   /** metres from the start to each coordinate */
-  cum: number[]
+  cumDistance: number[]
   /** seconds from the start to each coordinate */
   cumTime: number[]
   /** limit per segment (coords.length - 1) */
@@ -33,62 +37,95 @@ export interface Route {
   summary: string
 }
 
-export function buildDirectionsUrl(
-  o: { from: LatLon; to: LatLon; profile: Profile; heading?: number | null; alternatives?: boolean },
-  token: string,
-): string {
-  const c = (p: LatLon) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`
-  const driving = o.profile === 'driving-traffic'
-  const q = new URLSearchParams({
+export interface DirectionsRequest {
+  from: LatLon
+  to: LatLon
+  profile: Profile
+  heading?: number | null
+  alternatives?: boolean
+}
+
+export function buildDirectionsUrl(request: DirectionsRequest, token: string): string {
+  const { from, to, profile, heading, alternatives } = request
+  const format = (p: LatLon) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`
+  const query = new URLSearchParams({
     geometries: 'geojson',
     overview: 'full',
     steps: 'true',
-    annotations: driving ? 'distance,duration,maxspeed' : 'distance,duration',
+    annotations: profile === 'driving-traffic' ? 'distance,duration,maxspeed' : 'distance,duration',
     access_token: token,
   })
-  if (o.alternatives) q.set('alternatives', 'true')
+  if (alternatives) query.set('alternatives', 'true')
   // Start in the direction we're travelling; the destination entry is skipped.
-  if (o.heading !== undefined && o.heading !== null) q.set('bearings', `${Math.round(o.heading) % 360},60;`)
-  return `https://api.mapbox.com/directions/v5/mapbox/${o.profile}/${c(o.from)};${c(o.to)}?${q}`
+  if (heading !== undefined && heading !== null) query.set('bearings', `${Math.round(heading) % 360},60;`)
+  return `https://api.mapbox.com/directions/v5/mapbox/${profile}/${format(from)};${format(to)}?${query}`
 }
 
 /** Routes from a Directions response; [] when there is none (NoRoute, NoSegment, junk). */
 export function parseDirections(json: unknown): Route[] {
-  const j = json as { code?: string; routes?: any[] } | null
-  if (!j || j.code !== 'Ok' || !Array.isArray(j.routes)) return []
-  return j.routes.map(parseRoute).filter((r): r is Route => r !== null)
+  const { code, routes } = asObject(json)
+  if (code !== 'Ok') return []
+  return asArray(routes).map(parseRoute).filter(route => route !== null)
 }
 
-function parseRoute(r: any): Route | null {
-  const leg = r?.legs?.[0]
-  const raw: unknown = r?.geometry?.coordinates
-  if (!leg || !Array.isArray(raw) || raw.length < 2 || !Array.isArray(leg.steps)) return null
-  const coords: LatLon[] = raw.map((c: any) => ({ lon: c[0], lat: c[1] }))
-  const ann = leg.annotation ?? {}
-  const cum = [0]
+const lineOf = (geometry: unknown): unknown[] => asArray(asObject(geometry).coordinates)
+
+function parseRoute(json: unknown): Route | null {
+  const raw = asObject(json)
+  const leg = asObject(asArray(raw.legs)[0])
+  const coords = lineOf(raw.geometry).map(parseCoordinate)
+  if (coords.length < 2 || !Array.isArray(leg.steps)) return null
+
+  const annotation = asObject(leg.annotation)
+  const durations = asArray(annotation.duration)
+  const maxspeeds = asArray(annotation.maxspeed)
+  const cumDistance = [0]
   const cumTime = [0]
   const limits: SpeedLimit[] = []
   for (let i = 0; i < coords.length - 1; i++) {
-    cum.push(cum[i] + haversine(coords[i].lat, coords[i].lon, coords[i + 1].lat, coords[i + 1].lon))
-    cumTime.push(cumTime[i] + (Number(ann.duration?.[i]) || 0))
-    limits.push(ann.maxspeed ? parseMaxspeed(ann.maxspeed[i]) : UNKNOWN)
+    cumDistance.push(cumDistance[i] + haversine(coords[i], coords[i + 1]))
+    cumTime.push(cumTime[i] + (Number(durations[i]) || 0))
+    limits.push(parseMaxspeed(maxspeeds[i]))
   }
-  // Consecutive steps share their joining coordinate, so step starts are indexes into coords.
-  let idx = 0
-  const steps: Step[] = leg.steps.map((s: any): Step => {
-    const at = cum[Math.min(idx, cum.length - 1)]
-    idx += Math.max(0, (s.geometry?.coordinates?.length ?? 1) - 1)
-    const m = s.maneuver ?? {}
+  const distance = cumDistance[cumDistance.length - 1]
+  return {
+    coords,
+    cumDistance,
+    cumTime,
+    limits,
+    steps: parseSteps(leg.steps, cumDistance),
+    distance,
+    duration: Number(raw.duration) || 0,
+    summary: asString(leg.summary),
+  }
+}
+
+/** GeoJSON order is [lon, lat]. */
+function parseCoordinate(json: unknown): LatLon {
+  const [lon, lat] = asArray(json)
+  return { lat: Number(lat), lon: Number(lon) }
+}
+
+function parseSteps(json: unknown[], cumDistance: number[]): Step[] {
+  const end = cumDistance.length - 1
+  // Consecutive steps share their joining coordinate, so step starts are indexes into the route's coords.
+  let index = 0
+  const steps = json.map((item): Step => {
+    const raw = asObject(item)
+    const maneuver = asObject(raw.maneuver)
+    const at = cumDistance[Math.min(index, end)]
+    index += Math.max(0, lineOf(raw.geometry).length - 1)
+    const destinations = asString(raw.destinations)
     return {
-      type: m.type ?? 'turn', modifier: m.modifier, exit: m.exit, at,
-      name: s.name || s.ref || (s.destinations ? `Toward ${s.destinations}` : ''),
-      instruction: m.instruction ?? '',
+      type: asString(maneuver.type) || 'turn',
+      modifier: asString(maneuver.modifier) || undefined,
+      exit: isFiniteNumber(maneuver.exit) ? maneuver.exit : undefined,
+      at,
+      name: asString(raw.name) || asString(raw.ref) || (destinations ? `Toward ${destinations}` : ''),
+      instruction: asString(maneuver.instruction),
     }
   })
-  const last = steps[steps.length - 1]
-  if (last?.type === 'arrive') last.at = cum[cum.length - 1]
-  return {
-    coords, cum, cumTime, limits, steps,
-    distance: cum[cum.length - 1], duration: Number(r.duration) || 0, summary: leg.summary ?? '',
-  }
+  const last = steps.at(-1)
+  if (last?.type === 'arrive') last.at = cumDistance[end]
+  return steps
 }

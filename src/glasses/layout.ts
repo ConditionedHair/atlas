@@ -16,84 +16,141 @@
 // which uses all 4 image slots.
 
 import { ImageContainerProperty, MenuContainerProperty, MenuItemProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
+import { boldFont, context2d } from './canvas'
 import type { HudModel } from './hud'
 import type { MenuEntry } from './menu'
-import { TURN_H, TURN_W } from './turn'
+import { TURN_HEIGHT, TURN_WIDTH } from './turn'
 
-export const SCREEN_W = 576
-export const SCREEN_H = 288
-export const HUD_W = 288
-export const HUD_H = 112
+export const SCREEN_WIDTH = 576
+export const SCREEN_HEIGHT = 288
+export const HUD_WIDTH = 288
+export const HUD_HEIGHT = 112
 export const STRIP_TOP = 144
+const GAP = 4
+const RIGHT_COLUMN = HUD_WIDTH + GAP
 
-export const C = {
+export interface Container {
+  readonly id: number
+  readonly name: string
+}
+
+export const CONTAINERS = {
   events: { id: 1, name: 'events' },
   hud: { id: 2, name: 'hud' },
   turn: { id: 3, name: 'turn' },
   road: { id: 4, name: 'road' },
   debug: { id: 5, name: 'debug' },
-} as const
+} as const satisfies Record<string, Container>
 
-const text = (c: { id: number; name: string }, x: number, y: number, w: number, h: number, content: string, capture = 0) =>
-  new TextContainerProperty({
-    xPosition: x, yPosition: y, width: w, height: h,
+interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function textContainer(container: Container, box: Box, content: string, capturesInput = false): TextContainerProperty {
+  return new TextContainerProperty({
+    xPosition: box.x,
+    yPosition: box.y,
+    width: box.width,
+    height: box.height,
     // No padding: a line is ~27 px, so any padding overflows the 32/56 px boxes
     // and the firmware draws a scrollbar.
-    borderWidth: 0, borderColor: 0, paddingLength: 0,
-    containerID: c.id, containerName: c.name, content, isEventCapture: capture,
+    borderWidth: 0,
+    borderColor: 0,
+    paddingLength: 0,
+    containerID: container.id,
+    containerName: container.name,
+    content,
+    isEventCapture: capturesInput ? 1 : 0,
   })
+}
+
+function imageContainer(container: Container, box: Box): ImageContainerProperty {
+  return new ImageContainerProperty({
+    xPosition: box.x,
+    yPosition: box.y,
+    width: box.width,
+    height: box.height,
+    containerID: container.id,
+    containerName: container.name,
+  })
+}
+
+export interface PageLayout {
+  containerTotalNum: number
+  textObject: TextContainerProperty[]
+  imageObject: ImageContainerProperty[]
+  menuObject: MenuContainerProperty
+}
 
 /** The page, for both createStartUpPageContainer and rebuildPageContainer. */
-export function buildPage(menu: MenuEntry[], road: string, debug: string) {
+export function buildPage(menu: MenuEntry[], road: string, debug: string): PageLayout {
   const textObject = [
-    text(C.events, 0, 0, SCREEN_W, SCREEN_H, ' ', 1),
-    text(C.road, HUD_W + 4, 56, SCREEN_W - HUD_W - 4, 56, road),
-    text(C.debug, 4, HUD_H, SCREEN_W - 4, STRIP_TOP - HUD_H, debug),
+    textContainer(CONTAINERS.events, { x: 0, y: 0, width: SCREEN_WIDTH, height: SCREEN_HEIGHT }, ' ', true),
+    textContainer(
+      CONTAINERS.road,
+      { x: RIGHT_COLUMN, y: TURN_HEIGHT, width: SCREEN_WIDTH - RIGHT_COLUMN, height: HUD_HEIGHT - TURN_HEIGHT },
+      road,
+    ),
+    textContainer(
+      CONTAINERS.debug,
+      { x: GAP, y: HUD_HEIGHT, width: SCREEN_WIDTH - GAP, height: STRIP_TOP - HUD_HEIGHT },
+      debug,
+    ),
   ]
-  const image = (c: { id: number; name: string }, x: number, y: number, w: number, h: number) =>
-    new ImageContainerProperty({ xPosition: x, yPosition: y, width: w, height: h, containerID: c.id, containerName: c.name })
-  const imageObject = [image(C.hud, 0, 0, HUD_W, HUD_H), image(C.turn, HUD_W + 4, 0, TURN_W, TURN_H)]
+  const imageObject = [
+    imageContainer(CONTAINERS.hud, { x: 0, y: 0, width: HUD_WIDTH, height: HUD_HEIGHT }),
+    imageContainer(CONTAINERS.turn, { x: RIGHT_COLUMN, y: 0, width: TURN_WIDTH, height: TURN_HEIGHT }),
+  ]
   const menuObject = new MenuContainerProperty({
-    menuItems: menu.map(m => new MenuItemProperty({ itemID: m.id, itemName: m.label })),
+    menuItems: menu.map(entry => new MenuItemProperty({ itemID: entry.id, itemName: entry.label })),
   })
   return { containerTotalNum: textObject.length + imageObject.length, textObject, imageObject, menuObject }
 }
 
-/** Draw the speed / limit panel. Black is "off" on the glasses. */
-export function drawHud(canvas: HTMLCanvasElement, m: HudModel): void {
-  canvas.width = HUD_W
-  canvas.height = HUD_H
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, HUD_W, HUD_H)
+const SPEED_WIDTH = 176
 
-  // Speed block (left 176 px). Over the limit: solid block, black digits.
-  const SW = 176
-  const fg = m.over ? '#000' : '#fff'
-  if (m.over) {
+/** Speed block on the left. Over the limit: solid block, black digits. */
+function drawSpeed(ctx: CanvasRenderingContext2D, { speed, unit, over }: HudModel): void {
+  if (over) {
     ctx.fillStyle = '#fff'
-    ctx.fillRect(0, 0, SW, HUD_H)
+    ctx.fillRect(0, 0, SPEED_WIDTH, HUD_HEIGHT)
   }
-  ctx.fillStyle = fg
+  ctx.fillStyle = over ? '#000' : '#fff'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  const size = m.speed.length >= 3 ? 72 : 88
-  ctx.font = `bold ${size}px "Helvetica Neue", Arial, sans-serif`
-  ctx.fillText(m.speed, SW / 2, 80)
-  ctx.font = 'bold 20px "Helvetica Neue", Arial, sans-serif'
-  ctx.fillText(m.over ? `${m.unit}  SLOW` : m.unit, SW / 2, 104)
+  ctx.font = boldFont(speed.length >= 3 ? 72 : 88)
+  ctx.fillText(speed, SPEED_WIDTH / 2, 80)
+  ctx.font = boldFont(20)
+  ctx.fillText(over ? `${unit}  SLOW` : unit, SPEED_WIDTH / 2, 104)
+}
 
-  // Limit sign (right): a ring with the number, like a posted limit.
-  const cx = SW + (HUD_W - SW) / 2
-  const cy = HUD_H / 2
-  const r = 48
+/** Limit sign on the right: a ring with the number, like a posted limit. */
+function drawLimitSign(ctx: CanvasRenderingContext2D, limit: string): void {
+  const unknown = limit === '--'
+  const x = SPEED_WIDTH + (HUD_WIDTH - SPEED_WIDTH) / 2
+  const y = HUD_HEIGHT / 2
   ctx.strokeStyle = '#fff'
-  ctx.lineWidth = m.limit === '--' ? 3 : 7
+  ctx.lineWidth = unknown ? 3 : 7
   ctx.beginPath()
-  ctx.arc(cx, cy, r, 0, Math.PI * 2)
+  ctx.arc(x, y, 48, 0, Math.PI * 2)
   ctx.stroke()
-  ctx.fillStyle = m.limit === '--' ? '#888' : '#fff'
-  ctx.font = `bold ${m.limit.length >= 3 ? 32 : 40}px "Helvetica Neue", Arial, sans-serif`
+  ctx.fillStyle = unknown ? '#888' : '#fff'
+  ctx.font = boldFont(limit.length >= 3 ? 32 : 40)
+  ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(m.limit, cx, cy + 2)
+  ctx.fillText(limit, x, y + 2)
+}
+
+/** Draw the speed / limit panel. Black is "off" on the glasses. */
+export function drawHud(canvas: HTMLCanvasElement, model: HudModel): void {
+  canvas.width = HUD_WIDTH
+  canvas.height = HUD_HEIGHT
+  const ctx = context2d(canvas)
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, HUD_WIDTH, HUD_HEIGHT)
+  drawSpeed(ctx, model)
+  drawLimitSign(ctx, model.limit)
 }

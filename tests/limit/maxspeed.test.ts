@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildMatchUrl, limitFromMatching, parseMaxspeed } from './maxspeed'
+import { buildMatchUrl, limitFromMatching, parseMaxspeed } from '../../src/limit/maxspeed'
 
 describe('parseMaxspeed', () => {
   it('reads km/h and mph limits', () => {

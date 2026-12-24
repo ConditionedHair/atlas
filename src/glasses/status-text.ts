@@ -1,0 +1,73 @@
+// The text lines of the HUD (road box and debug line), as plain functions.
+
+import { clipLine, formatClock, formatDistance, formatDuration } from '../format'
+import type { LimitSnapshot, LimitStatus } from '../limit/service'
+import type { Fix } from '../location/motion'
+import type { Navigator } from '../nav/navigator'
+import type { Units } from '../units'
+import { compass } from './hud'
+
+export interface CruiseState {
+  hasFix: boolean
+  heading: number | null
+  road: string | null
+}
+
+export type TripState = Pick<Navigator, 'state' | 'destination' | 'progress' | 'error'>
+
+/** No trip: the current street and compass heading. */
+export function cruiseText({ hasFix, heading, road }: CruiseState): string {
+  if (!hasFix) return 'Waiting for GPS…'
+  const direction = heading === null ? '' : `${compass(heading)} ${Math.round(heading)}°`
+  return [clipLine(road ?? ''), direction].filter(Boolean).join('\n')
+}
+
+/** What the road box shows, with or without a trip. */
+export function roadText(trip: TripState, cruise: CruiseState, units: Units, now = Date.now()): string {
+  const destination = clipLine(trip.destination?.name ?? '')
+  switch (trip.state) {
+    case 'idle': return cruiseText(cruise)
+    case 'waiting': return `${destination}\n${trip.error || 'Waiting for GPS…'}`
+    case 'routing': return `${destination}\nFinding a route…`
+    case 'failed': return `${destination}\n${trip.error}`
+    case 'arrived': return `Arrived\n${destination}`
+    case 'rerouting': return `Off route\n${trip.error || 'Rerouting…'}`
+    case 'navigating': {
+      const { progress } = trip
+      if (!progress) return destination
+      const { next, remaining, remainingSeconds } = progress
+      const street = next?.type === 'arrive' ? destination : clipLine(next?.name || next?.instruction || '')
+      const eta = formatClock(new Date(now + remainingSeconds * 1000))
+      return `${street}\n${formatDuration(remainingSeconds)}  ${formatDistance(remaining, units)}  ${eta}`
+    }
+  }
+}
+
+const STATUS_TEXT: Record<LimitStatus, string> = {
+  'no-token': 'no token',
+  idle: 'waiting',
+  ok: 'ok',
+  'no-match': 'no road',
+  offline: 'offline',
+  error: 'error',
+  auth: 'bad token',
+}
+
+export interface DebugState {
+  fix: Fix | null
+  /** where the shown limit comes from */
+  limitSource: 'forced' | 'route' | 'matching'
+  limit: LimitSnapshot
+  /** metres from the route, or null without one */
+  routeOffset: number | null
+  fake: boolean
+}
+
+export function debugText({ fix, limitSource, limit, routeOffset, fake }: DebugState, now = Date.now()): string {
+  const age = fix ? ((now - fix.t) / 1000).toFixed(1) : '-'
+  const accuracy = fix?.accuracy !== undefined ? `±${Math.round(fix.accuracy)}m` : '±?'
+  const limitAge = limit.at ? ` ${Math.round((now - limit.at) / 1000)}s` : ''
+  const limitText = limitSource === 'matching' ? STATUS_TEXT[limit.status] + limitAge : limitSource
+  const offset = routeOffset === null ? '' : `  off ${Math.round(routeOffset)}m`
+  return `fix ${age}s ${accuracy}  limit ${limitText}${offset}${fake ? '  FAKE' : ''}`
+}

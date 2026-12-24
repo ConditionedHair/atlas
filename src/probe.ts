@@ -11,16 +11,18 @@
 // simulator has no GPS).
 
 import {
-  AppLocationAccuracy,
   CreateStartUpPageContainer,
   ImageContainerProperty,
-  OsEventTypeList,
   TextContainerProperty,
   waitForEvenAppBridge,
   type AppLocation,
 } from '@evenrealities/even_hub_sdk'
-import { DisplayQueue, canvasToPng, sliceCanvas } from './glasses/render'
-import { MotionTracker, toKmh, type Fix } from './location'
+import { canvasToPng, context2d, sliceCanvas } from './glasses/canvas'
+import { DisplayQueue } from './glasses/display-queue'
+import { gestureOf } from './glasses/input'
+import { MotionTracker, toFix, type Fix } from './location/motion'
+import { PhoneLocationSource } from './location/source'
+import { toKmh } from './units'
 
 const W = 576
 const STRIP_H = 144
@@ -58,7 +60,7 @@ if (created !== 0) console.error('createStartUpPageContainer failed:', created)
 const motion = new MotionTracker()
 const startedAt = Date.now()
 let fixes = 0
-let lastFix: (Omit<Fix, "heading"> & { kmh: number; heading: number | null }) | null = null
+let lastFix: (Omit<Fix, 'heading'> & { kmh: number; heading: number | null }) | null = null
 let maxGapMs = 0
 let gaps: { at: string; seconds: number; hidden: boolean }[] = []
 let showGaps = false
@@ -70,8 +72,9 @@ try {
   gaps = []
 }
 
-function onLocation(loc: AppLocation) {
-  const t = loc.timestamp ?? Date.now()
+function onLocation(location: AppLocation): void {
+  const fix = toFix(location)
+  const { t } = fix
   if (lastFix) {
     const gap = t - lastFix.t
     maxGapMs = Math.max(maxGapMs, gap)
@@ -81,10 +84,9 @@ function onLocation(loc: AppLocation) {
       void bridge.setLocalStorage(GAP_LOG_KEY, JSON.stringify(gaps))
     }
   }
-  const fix: Fix = { lat: loc.latitude, lon: loc.longitude, t, speed: loc.speed, heading: loc.heading, accuracy: loc.accuracy }
-  const m = motion.update(fix)
+  const { speed, heading } = motion.update(fix)
   fixes++
-  lastFix = { ...fix, kmh: toKmh(m.speed), heading: m.heading }
+  lastFix = { ...fix, kmh: toKmh(speed), heading }
 }
 
 // ── location source ──────────────────────────────────────────────────
@@ -96,26 +98,17 @@ if (fake) {
     onLocation({ latitude: 40.7128 + 0.0018 * Math.cos(a), longitude: -74.006 + 0.0024 * Math.sin(a), timestamp: Date.now() })
   }, 1000)
 } else {
-  bridge.onAppLocationChanged(onLocation)
-  const ok = await bridge.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs: 1000, distanceFilter: 0 })
-  if (!ok) await display.text(2, 'status', 'Location updates refused. Check the location permission.')
+  const accepted = await new PhoneLocationSource(bridge, onLocation).start()
+  if (!accepted) await display.text(2, 'status', 'Location updates refused. Check the location permission.')
 }
-
-// Re-subscribe when we come back to the foreground: the docs say the stream
-// may need it after background/lock.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !fake) {
-    void bridge.startAppLocationUpdates({ accuracy: AppLocationAccuracy.High, intervalMs: 1000, distanceFilter: 0 })
-  }
-})
 
 // ── rendering ────────────────────────────────────────────────────────
 const strip = document.createElement('canvas')
 strip.width = W
 strip.height = STRIP_H
 
-function drawStrip() {
-  const ctx = strip.getContext('2d')!
+function drawStrip(): void {
+  const ctx = context2d(strip)
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, W, STRIP_H)
   ctx.strokeStyle = '#fff'
@@ -150,7 +143,7 @@ function statusText(): string {
   ].join('\n')
 }
 
-async function frame() {
+async function frame(): Promise<void> {
   tick++
   drawStrip()
   const [l, r] = await Promise.all([canvasToPng(sliceCanvas(strip, 0, HALF)), canvasToPng(sliceCanvas(strip, HALF, HALF))])
@@ -162,19 +155,14 @@ async function frame() {
 setInterval(() => void frame(), 1000)
 
 // ── input ────────────────────────────────────────────────────────────
-function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeList | null {
-  if (!envelope) return null
-  return envelope.eventType ?? OsEventTypeList.CLICK_EVENT
-}
-
 bridge.onEvenHubEvent(event => {
-  const type = eventTypeOf(event.sysEvent) ?? eventTypeOf(event.textEvent)
-  if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) {
+  const gesture = gestureOf(event)
+  if (gesture === 'double-tap') {
     void bridge.stopAppLocationUpdates()
     void bridge.shutDownPageContainer(1)
-  } else if (type === OsEventTypeList.LONG_PRESS_EVENT) {
+  } else if (gesture === 'long-press') {
     showGaps = !showGaps
-  } else if (type === OsEventTypeList.CLICK_EVENT) {
+  } else if (gesture === 'tap') {
     if (showGaps) {
       gaps = []
       void bridge.setLocalStorage(GAP_LOG_KEY, '[]')
@@ -187,8 +175,9 @@ bridge.onEvenHubEvent(event => {
 })
 
 // ── phone page ───────────────────────────────────────────────────────
-const app = document.querySelector<HTMLDivElement>('#app')!
-function renderPhone() {
+const app = document.querySelector<HTMLDivElement>('#app')
+function renderPhone(): void {
+  if (!app) return
   const mins = Math.round((Date.now() - startedAt) / 60000)
   app.innerHTML = `
     <main style="margin:auto;padding:24px;max-width:640px;">

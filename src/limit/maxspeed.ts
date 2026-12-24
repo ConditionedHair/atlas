@@ -4,6 +4,8 @@
 //   driving profiles only. Entries look like {speed, unit} or {unknown:true};
 //   {none:true} (no posted limit) appears in Directions and is handled too.
 
+import { asArray, asObject, asString } from '../json'
+import type { LatLon } from '../location/geo'
 import type { LimitUnit } from '../units'
 
 export type SpeedLimit =
@@ -11,20 +13,22 @@ export type SpeedLimit =
   | { kind: 'none' } // road has no posted limit
   | { kind: 'unknown' }
 
-export const UNKNOWN: SpeedLimit = { kind: 'unknown' }
+export const UNKNOWN_LIMIT: SpeedLimit = { kind: 'unknown' }
 
 /** Parse one maxspeed annotation entry. Anything unexpected is "unknown". */
 export function parseMaxspeed(entry: unknown): SpeedLimit {
-  if (!entry || typeof entry !== 'object') return UNKNOWN
-  const e = entry as Record<string, unknown>
-  if (e.none === true) return { kind: 'none' }
-  if (e.unknown === true) return UNKNOWN
-  const speed = typeof e.speed === 'number' ? e.speed : Number(e.speed)
-  if (!Number.isFinite(speed) || speed <= 0) return UNKNOWN
-  const unit = String(e.unit ?? 'km/h').toLowerCase()
-  if (unit === 'mph') return { kind: 'limit', value: Math.round(speed), unit: 'mph' }
-  if (unit === 'km/h' || unit === 'kmh' || unit === 'kph') return { kind: 'limit', value: Math.round(speed), unit: 'km/h' }
-  return UNKNOWN
+  const { none, unknown, speed, unit } = asObject(entry)
+  if (none === true) return { kind: 'none' }
+  if (unknown === true) return UNKNOWN_LIMIT
+  const value = Math.round(Number(speed))
+  if (!Number.isFinite(value) || Number(speed) <= 0) return UNKNOWN_LIMIT
+  switch (String(unit ?? 'km/h').toLowerCase()) {
+    case 'mph': return { kind: 'limit', value, unit: 'mph' }
+    case 'km/h':
+    case 'kmh':
+    case 'kph': return { kind: 'limit', value, unit: 'km/h' }
+    default: return UNKNOWN_LIMIT
+  }
 }
 
 export interface MatchResult {
@@ -41,26 +45,23 @@ export interface MatchResult {
  * maxspeed array is the segment we are on now.
  */
 export function limitFromMatching(json: unknown): MatchResult | null {
-  if (!json || typeof json !== 'object') return null
-  const r = json as { code?: string; matchings?: any[]; tracepoints?: any[] }
-  if (r.code !== 'Ok' || !Array.isArray(r.matchings) || !r.matchings.length) return null
-  const tps = Array.isArray(r.tracepoints) ? r.tracepoints : []
-  let last: any = null
-  for (let i = tps.length - 1; i >= 0; i--) if (tps[i]) { last = tps[i]; break }
-  const m = r.matchings[typeof last?.matchings_index === 'number' ? last.matchings_index : r.matchings.length - 1]
-  if (!m) return null
-  const road = typeof last?.name === 'string' && last.name.trim() ? last.name.trim() : null
+  const { code, matchings: rawMatchings, tracepoints } = asObject(json)
+  const matchings = asArray(rawMatchings)
+  if (code !== 'Ok' || !matchings.length) return null
+  // Unmatched points are null.
+  const lastPoint = asObject(asArray(tracepoints).findLast(Boolean))
+  const index = lastPoint.matchings_index
+  const matching = matchings[typeof index === 'number' ? index : matchings.length - 1]
+  if (!matching) return null
+  const road = asString(lastPoint.name).trim() || null
 
-  const legs: any[] = Array.isArray(m.legs) ? m.legs : []
-  const maxspeeds: unknown[] | undefined = legs.length ? legs[legs.length - 1]?.annotation?.maxspeed : undefined
-  if (Array.isArray(maxspeeds) && maxspeeds.length) return { limit: parseMaxspeed(maxspeeds[maxspeeds.length - 1]), road }
+  const lastLeg = asObject(asArray(asObject(matching).legs).at(-1))
+  const maxspeeds = asArray(asObject(lastLeg.annotation).maxspeed)
   // Fallback: some responses also carry maxspeed on the tracepoint itself.
-  return { limit: parseMaxspeed(last?.maxspeed), road }
+  return { limit: parseMaxspeed(maxspeeds.length ? maxspeeds.at(-1) : lastPoint.maxspeed), road }
 }
 
-export interface TracePoint {
-  lat: number
-  lon: number
+export interface TracePoint extends LatLon {
   /** ms since epoch */
   t: number
   accuracy?: number
@@ -68,11 +69,11 @@ export interface TracePoint {
 
 /** Build the Map Matching request URL. Needs at least 2 points (max 100). */
 export function buildMatchUrl(points: TracePoint[], token: string, profile = 'mapbox/driving'): string {
-  const pts = points.slice(-100)
-  const coords = pts.map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';')
-  const radiuses = pts.map(p => Math.min(50, Math.max(5, Math.round(p.accuracy ?? 10)))).join(';')
-  const timestamps = pts.map(p => Math.floor(p.t / 1000)).join(';')
-  const q = new URLSearchParams({
+  const recent = points.slice(-100)
+  const coords = recent.map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';')
+  const radiuses = recent.map(p => Math.min(50, Math.max(5, Math.round(p.accuracy ?? 10)))).join(';')
+  const timestamps = recent.map(p => Math.floor(p.t / 1000)).join(';')
+  const query = new URLSearchParams({
     annotations: 'maxspeed',
     overview: 'full',
     geometries: 'geojson',
@@ -81,5 +82,5 @@ export function buildMatchUrl(points: TracePoint[], token: string, profile = 'ma
     tidy: 'true',
     access_token: token,
   })
-  return `https://api.mapbox.com/matching/v5/${profile}/${coords}.json?${q.toString()}`
+  return `https://api.mapbox.com/matching/v5/${profile}/${coords}.json?${query}`
 }

@@ -46,11 +46,27 @@ The full plan is at `~/.claude/plans/i-want-to-create-functional-marble-*.md`.
 
 The hardware probe from Phase 0 still exists. To run it, open the app with `?probe=1` (add `&fake=1` in the simulator). It checks GPS gaps while the phone is locked and measures image frame timing. Run it on the glasses before relying on the HUD while the phone is locked. The steps are below.
 
+## Code layout
+
+```
+src/
+  main.ts       entry point: the app, or the probe with ?probe=1
+  app.ts        connects GPS, trips, glasses and phone page
+  config.ts     URL flags and the Mapbox token
+  glasses/      what the glasses show: page layout, drawings, text, menu, input
+  phone/        the page on the phone (Preact components)
+  location/     GPS sources (real and simulated), distances, speed and heading
+  nav/          routes, trip progress, places
+  limit/        speed limits
+tests/          mirrors src/
+```
+
 ## Run
 
 ```bash
 npm install
 npm test
+npm run typecheck
 ```
 
 Simulator (it has no GPS, so `?fake=1` simulates a walk):

@@ -2,360 +2,364 @@
 //
 // Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
 // context menu = start a saved trip, end it, or switch route.
-// URL flags (testing): ?fake=1 | drive | route (simulated GPS), &detour=1 to
-// miss a turn, &go=<address or lat,lon> to start a trip at launch,
-// &fakelimit=25mph or 50 (km/h) to force a limit without a token.
+// URL flags for testing are described in config.ts.
 
-import {
-  AppLocationAccuracy, CreateStartUpPageContainer, OsEventTypeList, RebuildPageContainer, waitForEvenAppBridge, type AppLocation,
-} from '@evenrealities/even_hub_sdk'
-import { startFakeLocation, startFakeRoute } from './fake'
-import { compass, hudKey, hudModel } from './glasses/hud'
-import { C, buildPage, drawHud } from './glasses/layout'
+import { waitForEvenAppBridge, type AppLocation, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
+import { parseConfig, type AppConfig } from './config'
+import { clipLine, formatClock } from './format'
+import { hudModel, type HudModel } from './glasses/hud'
+import { gestureOf } from './glasses/input'
 import { buildMenu, type MenuEntry } from './glasses/menu'
-import { DisplayQueue, canvasToPng } from './glasses/render'
-import { NO_TURN, drawTurn, formatDistance, formatDuration, turnKey, turnModel, type TurnModel } from './glasses/turn'
-import { UNKNOWN, type SpeedLimit } from './limit/maxspeed'
-import { SpeedLimitService, type LimitStatus } from './limit/service'
-import { MotionTracker, type Fix } from './location'
-import { Navigator, type Destination } from './nav/navigator'
+import { GlassesScreen } from './glasses/screen'
+import { debugText, roadText } from './glasses/status-text'
+import { NO_TURN, turnModel, type TurnModel } from './glasses/turn'
+import { UNKNOWN_LIMIT, type SpeedLimit } from './limit/maxspeed'
+import { SpeedLimitService } from './limit/service'
+import { startFakeLocation, startFakeRoute } from './location/fake'
+import type { LatLon } from './location/geo'
+import { MotionTracker, toFix, type Fix, type Motion } from './location/motion'
+import { FakeLocationSource, PhoneLocationSource, type LocationSource } from './location/source'
+import type { Destination, Profile } from './nav/directions'
+import { Navigator } from './nav/navigator'
 import { makePlace, resolvePlace, search, type Place } from './nav/places'
-import { mountPhone } from './phone'
-import { lastPositionSaver, loadLastPosition, loadPlaces, loadProfile, loadUnits, savePlaces, saveProfile, saveUnits } from './storage'
+import { renderPhonePage } from './phone/phone-page'
+import type { PhoneActions } from './phone/types'
+import {
+  createLastPositionSaver, loadLastPosition, loadPlaces, loadProfile, loadUnits, savePlaces, saveProfile, saveUnits,
+  type LastPosition,
+} from './storage'
 import { otherUnits, unitLabel, type Units } from './units'
 
-const params = new URLSearchParams(location.search)
-const fakeMode = params.get('fake')
-const fake = fakeMode !== null
-const forcedLimit = parseFakeLimit(params.get('fakelimit'))
-const token = (import.meta.env.VITE_MAPBOX_TOKEN as string | undefined)?.trim() || undefined
+const RENDER_INTERVAL_MS = 1_000
+const NOTICE_MS = 4_000
+const LOOKUP_NOTICE_MS = 15_000
+const LOOKUP_ERROR_MS = 6_000
+const LOCATION_REFUSED_MS = 60_000
 
-const bridge = await waitForEvenAppBridge()
-const display = new DisplayQueue(bridge)
-
-// ── state ────────────────────────────────────────────────────────────
-let units: Units = await loadUnits(bridge)
-let showDebug = false
-let lastFix: Fix | null = null
-let speedMs: number | null = null
-let heading: number | null = null
-let exiting = false
-let places: Place[] = await loadPlaces(bridge)
-/** short-lived message shown on the glasses, e.g. "Saved" */
-let notice = { text: '', until: 0 }
-const motion = new MotionTracker()
-const limits = new SpeedLimitService(forcedLimit ? undefined : token)
-const savePos = lastPositionSaver(bridge)
-if (!token && !forcedLimit) console.info('No VITE_MAPBOX_TOKEN: speed limits are off (shown as --).')
-
-const lastPos = await loadLastPosition(bridge)
-const nav = new Navigator(token, () => void render())
-nav.profile = await loadProfile(bridge)
-
-/** Following a driving route: its limits are used, so no Map Matching calls. */
-const onDrivingRoute = () => nav.state === 'navigating' && nav.profile === 'driving-traffic'
-
-function currentLimit(): SpeedLimit {
-  if (forcedLimit) return forcedLimit
-  return onDrivingRoute() ? (nav.progress?.limit ?? UNKNOWN) : limits.snapshot.limit
+interface SavedState {
+  units: Units
+  places: Place[]
+  profile: Profile
+  lastPosition: LastPosition | null
 }
 
-function onLocation(loc: AppLocation) {
-  if (exiting) return
-  const fix: Fix = {
-    lat: loc.latitude, lon: loc.longitude, t: loc.timestamp ?? Date.now(),
-    speed: loc.speed, heading: loc.heading, accuracy: loc.accuracy,
-  }
-  const m = motion.update(fix)
-  lastFix = fix
-  speedMs = m.speed
-  heading = m.heading
-  savePos(fix)
-  void nav.onFix(fix, m)
-  if (!onDrivingRoute()) void limits.onFix({ lat: fix.lat, lon: fix.lon, t: fix.t, accuracy: fix.accuracy }).then(render)
-  render()
-}
-
-// ── rendering ────────────────────────────────────────────────────────
-const hudCanvas = document.createElement('canvas')
-const turnCanvas = document.createElement('canvas')
-let sentHud = ''
-let sentTurn = ''
-const sentText = new Map<number, string>()
-
-function sendText(c: { id: number; name: string }, content: string) {
-  const v = content || ' '
-  if (sentText.get(c.id) === v) return
-  sentText.set(c.id, v)
-  void display.text(c.id, c.name, v.slice(0, 1999))
-}
-
-function tell(text: string, ms = 4_000) {
-  notice = { text, until: Date.now() + ms }
-  void render()
-}
-
-const STATUS_TEXT: Record<LimitStatus, string> = {
-  'no-token': 'no token', idle: 'waiting', ok: 'ok', 'no-match': 'no road', offline: 'offline', error: 'error', auth: 'bad token',
-}
-
-/** One line of the 284 px road box holds roughly 28 characters. */
-const clip = (s: string) => (s.length > 28 ? `${s.slice(0, 27).trimEnd()}…` : s)
-
-function cruiseLine(): string {
-  if (!lastFix) return 'Waiting for GPS…'
-  const dir = heading === null ? '' : `${compass(heading)} ${Math.round(heading)}°`
-  return [clip(limits.snapshot.road ?? ''), dir].filter(Boolean).join('\n')
-}
-
-function roadLine(): string {
-  if (notice.text && Date.now() < notice.until) return notice.text
-  const dest = clip(nav.dest?.name ?? '')
-  const p = nav.progress
-  switch (nav.state) {
-    case 'idle': return cruiseLine()
-    case 'waiting': return `${dest}\n${nav.error || 'Waiting for GPS…'}`
-    case 'routing': return `${dest}\nFinding a route…`
-    case 'failed': return `${dest}\n${nav.error}`
-    case 'arrived': return `Arrived\n${dest}`
-    case 'rerouting': return `Off route\n${nav.error || 'Rerouting…'}`
-    case 'navigating': {
-      if (!p) return dest
-      const eta = new Date(Date.now() + p.remainingS * 1000)
-      const clock = `${eta.getHours()}:${String(eta.getMinutes()).padStart(2, '0')}`
-      const street = p.next?.type === 'arrive' ? dest : clip(p.next?.name || p.next?.instruction || '')
-      return `${street}\n${formatDuration(p.remainingS)}  ${formatDistance(p.remaining, units)}  ${clock}`
-    }
+async function loadSavedState(bridge: EvenAppBridge): Promise<SavedState> {
+  return {
+    units: await loadUnits(bridge),
+    places: await loadPlaces(bridge),
+    lastPosition: await loadLastPosition(bridge),
+    profile: await loadProfile(bridge),
   }
 }
 
-function currentTurn(): TurnModel {
-  const p = nav.progress
-  return nav.state === 'navigating' && p ? turnModel(p.next, p.toNext, units) : NO_TURN
-}
+const errorMessage = (error: unknown, fallback: string): string => (error instanceof Error ? error.message : fallback)
 
-function debugText(): string {
-  const age = lastFix ? ((Date.now() - lastFix.t) / 1000).toFixed(1) : '-'
-  const acc = lastFix?.accuracy !== undefined ? `±${Math.round(lastFix.accuracy)}m` : '±?'
-  const snap = limits.snapshot
-  const limAge = snap.at ? ` ${Math.round((Date.now() - snap.at) / 1000)}s` : ''
-  const lim = forcedLimit ? 'forced' : onDrivingRoute() ? 'route' : STATUS_TEXT[snap.status] + limAge
-  const off = nav.progress ? `  off ${Math.round(nav.progress.offset)}m` : ''
-  return `fix ${age}s ${acc}  limit ${lim}${off}${fake ? '  FAKE' : ''}`
-}
-const debugLine = () => (showDebug ? debugText() : ' ')
+class AtlasApp {
+  private units: Units
+  private places: Place[]
+  private showDebug = false
+  private lastFix: Fix | null = null
+  private motion: Motion = { speed: 0, heading: null }
+  /** short-lived message shown on the glasses, e.g. "Saved" */
+  private notice = { text: '', until: 0 }
+  /** bumped by every trip start or end, so a slow lookup can't override a newer choice */
+  private lookupId = 0
+  private ready = false
+  private rendering = false
+  private exiting = false
+  private ticker: ReturnType<typeof setInterval> | undefined
 
-// ── page + menu ──────────────────────────────────────────────────────
-let menu: MenuEntry[] = []
-let menuKey = ''
-const nextMenu = () => buildMenu({ active: nav.active, places, routes: nav.routes, chosen: nav.chosen })
-const keyOf = (m: MenuEntry[]) => m.map(e => e.label).join('\n')
+  private readonly token: string | undefined
+  private readonly lastPosition: LastPosition | null
+  private readonly motionTracker = new MotionTracker()
+  private readonly limits: SpeedLimitService
+  private readonly navigator: Navigator
+  private readonly screen: GlassesScreen
+  private readonly phoneActions: PhoneActions
+  private readonly location: LocationSource
+  private readonly saveLastPosition: (position: LastPosition) => void
 
-/** The menu belongs to the page, so changing it means rebuilding the page. */
-function syncMenu() {
-  const next = nextMenu()
-  if (keyOf(next) === menuKey) return
-  menu = next
-  menuKey = keyOf(next)
-  const road = roadLine() || ' '
-  const debug = debugLine()
-  sentText.set(C.road.id, road)
-  sentText.set(C.debug.id, debug)
-  void display.run(async () => {
-    if (!(await bridge.rebuildPageContainer(new RebuildPageContainer(buildPage(next, road, debug))))) {
-      console.error('rebuildPageContainer failed')
-      menuKey = '' // try again on the next render
+  constructor(
+    private readonly bridge: EvenAppBridge,
+    private readonly config: AppConfig,
+    saved: SavedState,
+    private readonly root: HTMLElement,
+  ) {
+    this.token = config.mapboxToken
+    this.units = saved.units
+    this.places = saved.places
+    this.lastPosition = saved.lastPosition
+    this.saveLastPosition = createLastPositionSaver(bridge)
+    this.limits = new SpeedLimitService(config.forcedLimit ? undefined : this.token)
+    this.navigator = new Navigator(this.token, () => void this.render())
+    this.navigator.profile = saved.profile
+    this.screen = new GlassesScreen(bridge)
+    this.location = this.createLocationSource()
+    this.phoneActions = {
+      toggleUnits: () => void this.toggleUnits(),
+      setProfile: profile => this.setProfile(profile),
+      search: query => search(query, this.near(), this.token),
+      go: destination => this.go(destination),
+      goPlace: place => this.goPlace(place),
+      endTrip: () => this.endTrip(),
+      addPlace: (name, where) => this.addPlace(name, where),
+      removePlace: place => void this.setPlaces(this.places.filter(other => other !== place)),
     }
-  })
-  // A rebuilt page has empty images.
-  sentHud = sentTurn = ''
-}
+    this.renderPhone()
+  }
 
-menu = nextMenu()
-menuKey = keyOf(menu)
-const page = buildPage(menu, roadLine() || ' ', ' ')
-const created = await bridge.createStartUpPageContainer(new CreateStartUpPageContainer(page))
-// 1 = "invalid", which is also what a WebView reload gets: the page already exists.
-if (created !== 0 && !(created === 1 && (await bridge.rebuildPageContainer(new RebuildPageContainer(page))))) {
-  console.error('createStartUpPageContainer failed:', created)
-}
+  async start(): Promise<void> {
+    await this.screen.create(this.menu(), { road: this.roadText(), debug: '' })
+    this.ready = true
+    // Keeps fix age and staleness current even if fixes stop arriving.
+    this.ticker = setInterval(() => void this.render(), RENDER_INTERVAL_MS)
+    void this.render()
 
-let ready = false
-let rendering = false
-async function render() {
-  if (!ready || exiting || rendering) return
-  rendering = true
-  try {
-    syncMenu()
-    const model = hudModel(lastFix ? speedMs : null, lastFix ? currentLimit() : UNKNOWN, units)
-    const key = hudKey(model)
-    if (key !== sentHud) {
-      sentHud = key
-      drawHud(hudCanvas, model)
-      void display.image(C.hud.id, C.hud.name, await canvasToPng(hudCanvas))
+    if (!(await this.location.start())) this.tell('Location refused.\nCheck the permission.', LOCATION_REFUSED_MS)
+    this.bridge.onEvenHubEvent(event => this.onGlassesEvent(event))
+    if (this.config.destination) this.goOnFirstFix(this.config.destination)
+  }
+
+  // ── location ───────────────────────────────────────────────────────
+
+  private createLocationSource(): LocationSource {
+    const { fakeMode, detour } = this.config
+    const onLocation = (location: AppLocation) => this.onLocation(location)
+    if (fakeMode === null) return new PhoneLocationSource(this.bridge, onLocation)
+    return new FakeLocationSource(() =>
+      fakeMode === 'route'
+        ? startFakeRoute(() => this.navigator.route, detour, onLocation)
+        : startFakeLocation(fakeMode, onLocation),
+    )
+  }
+
+  private onLocation(location: AppLocation): void {
+    if (this.exiting) return
+    const fix = toFix(location)
+    this.motion = this.motionTracker.update(fix)
+    this.lastFix = fix
+    this.saveLastPosition(fix)
+    void this.navigator.onFix(fix, this.motion)
+    if (!this.isOnDrivingRoute()) void this.limits.onFix(fix).then(() => this.render())
+    void this.render()
+  }
+
+  private here(): LatLon | null {
+    return this.lastFix ? { lat: this.lastFix.lat, lon: this.lastFix.lon } : null
+  }
+
+  /** For ranking lookups: a slightly old position beats none. */
+  private near(): LatLon | null {
+    return this.here() ?? this.lastPosition
+  }
+
+  // ── rendering ──────────────────────────────────────────────────────
+
+  private async render(): Promise<void> {
+    if (!this.ready || this.exiting || this.rendering) return
+    this.rendering = true
+    try {
+      await this.screen.update(this.menu(), this.hudModel(), this.turnModel(), () => ({
+        road: this.roadText(),
+        debug: this.showDebug ? this.debugText() : '',
+      }))
+      this.renderPhone()
+    } finally {
+      this.rendering = false
     }
-    const turn = currentTurn()
-    if (turnKey(turn) !== sentTurn) {
-      sentTurn = turnKey(turn)
-      drawTurn(turnCanvas, turn)
-      void display.image(C.turn.id, C.turn.name, await canvasToPng(turnCanvas))
+  }
+
+  private renderPhone(): void {
+    const { active, progress, profile } = this.navigator
+    const hud = this.hudModel()
+    const turn = this.turnModel()
+    const road = this.roadText()
+    const instruction = turn.distance && `${turn.distance}: ${progress?.next?.instruction ?? ''}`
+    const view = {
+      speed: hud.speed,
+      unit: unitLabel(this.units),
+      limit: hud.limit,
+      over: hud.over,
+      trip: active ? [instruction, road].filter(Boolean).join('\n') : '',
+      road: active ? '' : road.replace('\n', ' · '),
+      debug: this.debugText(),
+      active,
+      profile,
+      places: this.places,
     }
-    sendText(C.road, roadLine())
-    sendText(C.debug, debugLine())
-    phone.render({
-      speed: model.speed, unit: unitLabel(units), limit: model.limit, over: model.over,
-      nav: nav.active ? [turn.dist && `${turn.dist}: ${nav.progress?.next?.instruction ?? ''}`, roadLine()].filter(Boolean).join('\n') : '',
-      road: nav.active ? '' : roadLine().replace('\n', ' · '),
-      debug: debugText(), active: nav.active,
+    renderPhonePage(this.root, view, this.phoneActions)
+  }
+
+  /** Shows a short-lived message in the road box. */
+  private tell(text: string, durationMs = NOTICE_MS): void {
+    this.notice = { text, until: Date.now() + durationMs }
+    void this.render()
+  }
+
+  private menu(): MenuEntry[] {
+    const { active, routes, chosen } = this.navigator
+    return buildMenu({ active, places: this.places, routes, chosen })
+  }
+
+  private hudModel(): HudModel {
+    return this.lastFix
+      ? hudModel(this.motion.speed, this.currentLimit(), this.units)
+      : hudModel(null, UNKNOWN_LIMIT, this.units)
+  }
+
+  private turnModel(): TurnModel {
+    const { state, progress } = this.navigator
+    return state === 'navigating' && progress ? turnModel(progress.next, progress.toNext, this.units) : NO_TURN
+  }
+
+  private roadText(): string {
+    if (this.notice.text && Date.now() < this.notice.until) return this.notice.text
+    const cruise = { hasFix: this.lastFix !== null, heading: this.motion.heading, road: this.limits.snapshot.road }
+    return roadText(this.navigator, cruise, this.units)
+  }
+
+  private debugText(): string {
+    return debugText({
+      fix: this.lastFix,
+      limitSource: this.config.forcedLimit ? 'forced' : this.isOnDrivingRoute() ? 'route' : 'matching',
+      limit: this.limits.snapshot,
+      routeOffset: this.navigator.progress?.offset ?? null,
+      fake: this.config.fakeMode !== null,
     })
-  } finally {
-    rendering = false
+  }
+
+  // ── speed limit ────────────────────────────────────────────────────
+
+  /** Following a driving route: its limits are used, so no Map Matching calls. */
+  private isOnDrivingRoute(): boolean {
+    return this.navigator.state === 'navigating' && this.navigator.profile === 'driving-traffic'
+  }
+
+  private currentLimit(): SpeedLimit {
+    if (this.config.forcedLimit) return this.config.forcedLimit
+    return this.isOnDrivingRoute() ? (this.navigator.progress?.limit ?? UNKNOWN_LIMIT) : this.limits.snapshot.limit
+  }
+
+  // ── trips and places ───────────────────────────────────────────────
+
+  private go(destination: Destination): void {
+    this.lookupId++
+    void this.navigator.start(destination)
+  }
+
+  private endTrip(): void {
+    this.lookupId++
+    this.navigator.stop()
+  }
+
+  private async goPlace(place: Place): Promise<void> {
+    const lookupId = ++this.lookupId
+    const name = clipLine(place.name)
+    this.tell(`${name}\nLooking it up…`, LOOKUP_NOTICE_MS)
+    try {
+      const destination = await resolvePlace(place, this.near(), this.token)
+      if (lookupId !== this.lookupId) return
+      // Show which address was matched, so a wrong match is noticed.
+      if (destination.address) this.tell(`${name}\n${clipLine(destination.address)}`)
+      else this.tell('', 0)
+      this.go(destination)
+    } catch (error) {
+      if (lookupId === this.lookupId) this.tell(`${name}\n${clipLine(errorMessage(error, 'Lookup failed'))}`, LOOKUP_ERROR_MS)
+    }
+  }
+
+  private goOnFirstFix(query: string): void {
+    const wait = setInterval(() => {
+      if (!this.lastFix) return
+      clearInterval(wait)
+      void this.goPlace({ id: 'url', name: query, query })
+    }, 200)
+  }
+
+  private setProfile(profile: Profile): void {
+    const { navigator } = this
+    navigator.profile = profile
+    this.renderPhone()
+    void saveProfile(this.bridge, profile)
+    if (navigator.destination && navigator.state !== 'arrived') void navigator.start(navigator.destination)
+  }
+
+  private async setPlaces(places: Place[]): Promise<boolean> {
+    this.places = places
+    this.renderPhone()
+    const stored = await savePlaces(this.bridge, places)
+    void this.render()
+    return stored
+  }
+
+  private async addPlace(name: string, where: string): Promise<string> {
+    const spot = where.trim() || this.here()
+    if (!spot) throw new Error('No GPS fix yet, so there is no spot to save.')
+    const place = makePlace(name, spot)
+    if (!place) throw new Error('Give the place a name.')
+    // Look an address up now, so a typo shows here and not at the start of a trip.
+    const found = place.query ? await resolvePlace(place, this.near(), this.token) : null
+    if (!(await this.setPlaces([...this.places, place]))) {
+      throw new Error('Could not store it. It will be gone after a restart.')
+    }
+    return found ? `Saved. It currently finds: ${found.address}` : 'Saved.'
+  }
+
+  private async saveSpot(): Promise<void> {
+    const now = new Date()
+    const name = `Spot ${now.getMonth() + 1}/${now.getDate()} ${formatClock(now)}`
+    try {
+      await this.addPlace(name, '')
+      this.tell(`Saved\n${name}`)
+    } catch (error) {
+      this.tell(clipLine(errorMessage(error, 'Could not save')))
+    }
+  }
+
+  // ── input ──────────────────────────────────────────────────────────
+
+  private onGlassesEvent(event: EvenHubEvent): void {
+    if (event.menuItemClickEvent) return this.onMenuItem(event.menuItemClickEvent.itemID)
+    switch (gestureOf(event)) {
+      case 'tap': return void this.toggleUnits()
+      case 'double-tap': return void this.exit()
+      case 'long-press':
+        this.showDebug = !this.showDebug
+        return void this.render()
+    }
+  }
+
+  private onMenuItem(itemId: number | undefined): void {
+    const action = this.screen.menuAction(itemId)
+    switch (action?.type) {
+      case 'go': return void this.goPlace(action.place)
+      case 'route': return this.navigator.choose(action.index)
+      case 'end': return this.endTrip()
+      case 'save': return void this.saveSpot()
+    }
+  }
+
+  private async toggleUnits(): Promise<void> {
+    this.units = otherUnits(this.units)
+    await saveUnits(this.bridge, this.units)
+    void this.render()
+  }
+
+  private async exit(): Promise<void> {
+    this.exiting = true
+    clearInterval(this.ticker)
+    await this.location.stop()
+    await this.bridge.shutDownPageContainer(1)
   }
 }
 
-// ── trips ────────────────────────────────────────────────────────────
-const here = () => (lastFix ? { lat: lastFix.lat, lon: lastFix.lon } : null)
-/** For ranking lookups: a slightly old position beats none. */
-const near = () => here() ?? lastPos
-/** bumped by every start or end, so a slow lookup can't override a newer choice */
-let lookup = 0
-
-function go(d: Destination) {
-  lookup++
-  void nav.start(d)
-}
-
-function endTrip() {
-  lookup++
-  nav.stop()
-}
-
-async function goPlace(p: Place) {
-  const mine = ++lookup
-  tell(`${clip(p.name)}\nLooking it up…`, 15_000)
-  try {
-    const d = await resolvePlace(p, near(), token)
-    if (mine !== lookup) return
-    // Show which address was matched, so a wrong match is noticed.
-    tell(d.address ? `${clip(p.name)}\n${clip(d.address)}` : '', d.address ? 4_000 : 0)
-    go(d)
-  } catch (e) {
-    if (mine === lookup) tell(`${clip(p.name)}\n${clip(e instanceof Error ? e.message : 'Lookup failed')}`, 6_000)
+export async function startApp(): Promise<void> {
+  const root = document.querySelector<HTMLElement>('#app')
+  if (!root) throw new Error('#app is missing from index.html')
+  const config = parseConfig(location.search, import.meta.env.VITE_MAPBOX_TOKEN)
+  if (!config.mapboxToken && !config.forcedLimit) {
+    console.info('No VITE_MAPBOX_TOKEN: speed limits are off (shown as --).')
   }
-}
-
-async function setPlaces(next: Place[]): Promise<boolean> {
-  places = next
-  phone.setPlaces(places)
-  const ok = await savePlaces(bridge, places)
-  void render()
-  return ok
-}
-
-async function addPlace(name: string, where: string): Promise<string> {
-  const spot = where.trim() || here()
-  if (!spot) throw new Error('No GPS fix yet, so there is no spot to save.')
-  const p = makePlace(name, spot)
-  if (!p) throw new Error('Give the place a name.')
-  // Look an address up now, so a typo shows here and not at the start of a trip.
-  const found = p.query ? await resolvePlace(p, near(), token) : null
-  if (!(await setPlaces([...places, p]))) throw new Error('Could not store it. It will be gone after a restart.')
-  return found ? `Saved. It currently finds: ${found.address}` : 'Saved.'
-}
-
-const phone = mountPhone(document.querySelector<HTMLElement>('#app')!, {
-  toggleUnits: () => void toggleUnits(),
-  setProfile(p) {
-    nav.profile = p
-    void saveProfile(bridge, p)
-    if (nav.dest && nav.state !== 'arrived') void nav.start(nav.dest)
-  },
-  search: q => search(q, near(), token),
-  go,
-  goPlace,
-  end: endTrip,
-  addPlace,
-  removePlace: p => void setPlaces(places.filter(x => x !== p)),
-})
-phone.setPlaces(places)
-phone.setProfile(nav.profile)
-
-ready = true
-// Keeps fix age and staleness current even if fixes stop arriving.
-const ticker = setInterval(() => void render(), 1000)
-void render()
-
-// ── location ─────────────────────────────────────────────────────────
-const LOC_OPTS = { accuracy: AppLocationAccuracy.High, intervalMs: 1000, distanceFilter: 0 }
-let stopFake: (() => void) | null = null
-if (fake) {
-  stopFake = fakeMode === 'route'
-    ? startFakeRoute(() => nav.route, params.has('detour'), onLocation)
-    : startFakeLocation(fakeMode!, onLocation)
-} else {
-  bridge.onAppLocationChanged(onLocation)
-  const ok = await bridge.startAppLocationUpdates(LOC_OPTS)
-  if (!ok) tell('Location refused.\nCheck the permission.', 60_000)
-}
-// The stream may need a restart after the phone was locked / backgrounded.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && !fake && !exiting) void bridge.startAppLocationUpdates(LOC_OPTS)
-})
-
-// ── input ────────────────────────────────────────────────────────────
-function eventTypeOf(envelope?: { eventType?: OsEventTypeList }): OsEventTypeList | null {
-  if (!envelope) return null
-  return envelope.eventType ?? OsEventTypeList.CLICK_EVENT // CLICK (0) is omitted on the wire
-}
-
-async function toggleUnits() {
-  units = otherUnits(units)
-  await saveUnits(bridge, units)
-  void render()
-}
-
-async function exit() {
-  exiting = true
-  clearInterval(ticker)
-  stopFake?.()
-  if (!fake) await bridge.stopAppLocationUpdates().catch(() => {})
-  await bridge.shutDownPageContainer(1)
-}
-
-function onMenu(id: number | undefined) {
-  const a = menu.find(m => m.id === id)?.action
-  if (a?.do === 'go') void goPlace(a.place)
-  else if (a?.do === 'route') nav.choose(a.index)
-  else if (a?.do === 'end') endTrip()
-  else if (a?.do === 'save') {
-    const t = new Date()
-    const name = `Spot ${t.getMonth() + 1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`
-    addPlace(name, '').then(() => tell(`Saved\n${name}`), e => tell(clip(e.message)))
-  }
-}
-
-bridge.onEvenHubEvent(event => {
-  if (event.menuItemClickEvent) return onMenu(event.menuItemClickEvent.itemID)
-  const type = eventTypeOf(event.sysEvent) ?? eventTypeOf(event.textEvent)
-  if (type === OsEventTypeList.DOUBLE_CLICK_EVENT) void exit()
-  else if (type === OsEventTypeList.LONG_PRESS_EVENT) {
-    showDebug = !showDebug
-    void render()
-  } else if (type === OsEventTypeList.CLICK_EVENT) void toggleUnits()
-})
-
-const goParam = params.get('go')
-if (goParam) {
-  const wait = setInterval(() => {
-    if (!lastFix) return
-    clearInterval(wait)
-    void goPlace({ id: 'url', name: goParam, query: goParam })
-  }, 200)
-}
-
-function parseFakeLimit(v: string | null): SpeedLimit | null {
-  if (!v) return null
-  const n = parseInt(v, 10)
-  if (!Number.isFinite(n) || n <= 0) return null
-  return { kind: 'limit', value: n, unit: /mph/i.test(v) ? 'mph' : 'km/h' }
+  const bridge = await waitForEvenAppBridge()
+  await new AtlasApp(bridge, config, await loadSavedState(bridge), root).start()
 }

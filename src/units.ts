@@ -1,16 +1,17 @@
 // Display units for speed and speed limits.
 
-import { toKmh, toMph } from './location'
-
 export type Units = 'mph' | 'kmh'
 export type LimitUnit = 'km/h' | 'mph'
 
-export const unitLabel = (u: Units) => (u === 'mph' ? 'mph' : 'km/h')
-export const otherUnits = (u: Units): Units => (u === 'mph' ? 'kmh' : 'mph')
+export const toKmh = (metresPerSecond: number): number => metresPerSecond * 3.6
+export const toMph = (metresPerSecond: number): number => metresPerSecond * 2.236936
+
+export const unitLabel = (units: Units): LimitUnit => (units === 'mph' ? 'mph' : 'km/h')
+export const otherUnits = (units: Units): Units => (units === 'mph' ? 'kmh' : 'mph')
 
 /** m/s → whole display units. */
-export function speedIn(ms: number, units: Units): number {
-  return Math.round(units === 'mph' ? toMph(ms) : toKmh(ms))
+export function speedIn(metresPerSecond: number, units: Units): number {
+  return Math.round(units === 'mph' ? toMph(metresPerSecond) : toKmh(metresPerSecond))
 }
 
 const KM_PER_MILE = 1.609344
@@ -21,8 +22,7 @@ const KM_PER_MILE = 1.609344
  * because posted limits are in steps of 5 (50 km/h shows as 30 mph, not 31).
  */
 export function limitIn(value: number, unit: LimitUnit, units: Units): number {
-  const same = (unit === 'mph') === (units === 'mph')
-  if (same) return value
+  if (unit === unitLabel(units)) return value
   const converted = units === 'mph' ? value / KM_PER_MILE : value * KM_PER_MILE
   return Math.round(converted / 5) * 5
 }
@@ -33,6 +33,6 @@ export function defaultUnits(locale = typeof navigator !== 'undefined' ? navigat
   return region && ['US', 'GB', 'LR', 'MM'].includes(region) ? 'mph' : 'kmh'
 }
 
-export function parseUnits(s: string | null | undefined): Units | null {
-  return s === 'mph' || s === 'kmh' ? s : null
+export function parseUnits(text: string | null | undefined): Units | null {
+  return text === 'mph' || text === 'kmh' ? text : null
 }

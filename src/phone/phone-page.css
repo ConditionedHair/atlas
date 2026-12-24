@@ -1,0 +1,40 @@
+#app { display: block; }
+
+main {
+  box-sizing: border-box;
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 24px 20px 48px;
+  width: 100%;
+}
+
+h2 { font-size: 15px; margin: 24px 0 8px; }
+
+input, select, button {
+  background: #333;
+  border: 1px solid #555;
+  border-radius: 8px;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 10px 12px;
+}
+
+form, .row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+form input { flex: 1 1 160px; min-width: 0; }
+
+.row-text { flex: 1; min-width: 0; }
+.dim { color: #a5a5a5; font-size: 13px; }
+.speed { font-size: 56px; font-weight: 700; }
+.speed.over { color: #ff6b6b; }
+.trip { font-size: 18px; margin: 8px 0; white-space: pre-line; }
+.road { margin: 8px 0; }

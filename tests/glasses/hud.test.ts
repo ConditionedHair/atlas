@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compass, hudModel } from './hud'
+import { compass, hudModel } from '../../src/glasses/hud'
 
 describe('hudModel', () => {
   it('shows -- when the limit is unknown', () => {

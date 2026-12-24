@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { SpeedLimitService, pickTrace, shouldQuery } from './service'
+import { SpeedLimitService, pickTrace, shouldQuery } from '../../src/limit/service'
 
 const north = (m: number) => m / 111195
 

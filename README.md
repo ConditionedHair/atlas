@@ -1,38 +1,64 @@
 # Atlas
 
-A personal navigation app for Even Realities G2 glasses, built on the Even Hub SDK with Mapbox data. It will show a heading-up map strip, turn-by-turn directions, your speed next to the speed limit, and live traffic alerts.
+A personal navigation app for Even Realities G2 glasses, built on the Even Hub SDK with Mapbox data. It shows a small heading-up map, turn-by-turn directions, and your speed next to the speed limit. Live traffic alerts come next.
 
 The full plan is at `~/.claude/plans/i-want-to-create-functional-marble-*.md`.
 
-## Current state: Phase 2, speed, limits and turn-by-turn
+## Current state: Phase 3, speed, limits, turn-by-turn and map
 
 ```
-┌───────────────────────────┬──────────────────────────┐
-│  42      ( 35 )           │ ↱  300 ft                │
-│  mph                      │ 8th Avenue               │
-│                           │ 10 min  2.3 mi  23:02    │
-├───────────────────────────┴──────────────────────────┤
-│ fix 0.8s ±5m  limit route  off 3m  (debug, long-press)│
-├──────────────────────────────────────────────────────┤
-│ (reserved for the map strip, Phase 3)                │
+┌──────────────────────────────────────────────────────┐
+│                                            ↱ 0.2 mi  │
+│ │  │  ┃  │                               8th Avenue  │
+│ ┼──┼──┃──┼                                           │
+│ │  │  ┃  │        (messages and debug                │
+│ ┼──┼──▲──┼         line, only when needed)           │
+│ │  │  │  │                               ETA 23:02   │
+│                                         (35) ┌─────┐ │
+│                                              │ 31  │ │
+│                                              └─────┘ │
 └──────────────────────────────────────────────────────┘
 ```
 
+The middle stays empty, so the road is clear.
+
 ### Trips
 
-- **Start from the phone:** search for an address or place, or paste `lat, lon`, then press **Go**. Choose car, bike or walking under "Travel by".
-- **Start from the glasses:** open the context menu and pick a saved place. The menu shows the first 9.
-- **During a trip:** the right side shows the next turn and its distance, the street to turn onto, then time left, distance left and arrival time. The menu can end the trip or switch to another route.
+- **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike or walking, then press **Go**. The glasses start at the same moment.
+- **Home and Office:** the first tap asks for the address. The pencil changes it later; so does press and hold, or Settings. Saving closes the sheet and shows the address that was found.
+- **More map:** drag the handle on top of the sheet down, or tap it, to shrink the sheet to its first row.
+- **Stops:** **Add stop** works before and during a trip, up to 10 places. The arrows reorder them. The glasses show "Stop 1 of 2" at each one and carry on to the next. "Skip stop" is in the glasses menu.
+- **Search:** suggestions come while you type (3 letters or more, after a 0.3 s pause), and include your saved places. Each one is a Mapbox request.
+- **Undo:** ending a trip or removing a place can be undone for 7 seconds.
+- **Map:** it follows you on every screen frame, and turns with you during a trip. Drag it to look around; the arrow button at the top right brings it back.
+- **Start from the glasses:** open the context menu and pick a saved place. The menu shows up to 9, with Home and Office first.
+- **During a trip:** the top right shows the next turn, its distance and the street to turn onto. The arrival time is above the speed. The phone also shows time and distance left. The menu can end the trip or switch to another route.
 - **Off route:** after 3 fixes in a row more than 35 m from the route (or driving the wrong way along it), the app asks for a new route.
 - **Offline:** the current route keeps working. Failed requests are retried after 5 s, then less often, up to once a minute.
-- **Saved places:** give a name and an address, or leave the address blank to save where you are. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
+- **Saved places:** in Settings on the phone, give a name and an address, or tap **Use current location**. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
 
 ### Speed and limit
 
 - **Speed:** from GPS. If the phone gives no speed or heading, both are worked out from recent fixes.
-- **Limit:** `--` means unknown and `NL` means no limit. More than 2 over the limit, the speed block turns solid and shows `SLOW`.
+- **Limit:** the small ring next to the speed. `NL` means no limit, and no ring means unknown. More than 2 over the limit, the ring and the speed box get heavier.
 - **Where the limit comes from:** the route on a car trip. Otherwise it comes from Mapbox Map Matching, at most every 10 s, or sooner after 100 m.
-- **No trip running:** the right side shows the current street and compass heading.
+- **No trip running:** the top right shows the current street. On the phone map, the arrow on your position shows the heading.
+
+### Map
+
+- **What it shows:** nearby roads, the route ahead as the brightest line, and you as an arrow. The map turns so that your heading points up.
+- **No heading yet:** north is up, and you are a dot with `N ↑` in the corner. The first movement sets the heading, and it stays put when you stop.
+- **Direction:** the way you are moving, not the way you look: the SDK gives apps the glasses' tilt but no compass. In a vehicle it follows the route, or without one the nearest road (`src/map/road-heading.ts`). On foot it is the measured direction.
+- **Between GPS fixes:** fixes come about once a second, so the map works out your movement in between (`src/map/predict.ts`). On a route it follows the route line, which turns it gradually through corners. If you miss a turn, it may start turning for a second or two before the next fixes correct it.
+- **Zoom:** three steps by speed (walking, city, fast road). It zooms out at once, and back in after 45 s of slower speed, so a red light doesn't change it.
+- **Tiles:** Mapbox Streets vector tiles, only those in or right next to view. They are kept in memory, 32 at most. A tile is about 1.9 km wide, so an hour on a fast road takes a few hundred at most, and 200,000 a month are free.
+- **Offline or token trouble:** roads already loaded and the route stay. If there is nothing to draw, the map says why. Failed requests are retried after 5 s, then less often, up to every 2 minutes.
+
+**Refresh rate.** The map is one 144×144 image. The SDK allows at most 288×144 per image, and two images arrive one after the other, which tears the map when it turns. A frame is sent when the picture has changed, at most every 0.2 s, and the map uses at most 80% of the link's time. Speed, turn and text go ahead of it in the queue. To tune it:
+
+- The debug line shows how long the last frame took (`map 120ms`).
+- `?mapms=1000` sets the shortest time between frames.
+- The defaults are in `MAP_TIMING` (`src/map/frame-throttle.ts`). Road brightness and width are in `ROAD_STYLES` (`src/map/map-image.ts`).
 
 **Glasses controls:** tap switches mph and km/h, long-press shows the debug line, double-tap exits.
 
@@ -41,6 +67,14 @@ The full plan is at `~/.claude/plans/i-want-to-create-functional-marble-*.md`.
 1. Create a free account at https://account.mapbox.com and copy a **public** token (`pk.…`). Adding a URL restriction is a good idea.
 2. Run `cp .env.example .env.local` and set `VITE_MAPBOX_TOKEN=pk.…`. The `.env.local` file is git-ignored, so never commit a real token.
 3. Restart `npm run dev`, because Vite reads env files at startup. The token is built into the bundle, which is fine for a public `pk.` token in a personal app.
+
+### Mapbox terms
+
+Checked in December 2026 (Product Terms of October 20, 2026):
+
+- Tiles may be cached on the device for up to 30 days, but not downloaded in bulk. Atlas keeps them in memory only.
+- The phone page shows the required credits for Mapbox and OpenStreetMap.
+- Section 1.2.2 asks for an additional license for applications "related to vehicle usage", even for non-production use. Check with Mapbox whether that covers your use in a car.
 
 ### Phase 0 probe
 
@@ -54,10 +88,11 @@ src/
   app.ts        connects GPS, trips, glasses and phone page
   config.ts     URL flags and the Mapbox token
   glasses/      what the glasses show: page layout, drawings, text, menu, input
-  phone/        the page on the phone (Preact components)
+  phone/        the page on the phone: map, bottom sheet (Preact, Mapbox GL)
   location/     GPS sources (real and simulated), distances, speed and heading
-  nav/          routes, trip progress, places
+  nav/          routes, stops, trip progress, the previewed trip, places
   limit/        speed limits
+  map/          the map: tiles, geometry, movement between fixes, zoom, drawing, when to send a frame
 tests/          mirrors src/
 ```
 
@@ -76,7 +111,7 @@ npm run dev
 npx evenhub-simulator "http://localhost:5173/?fake=1" --automation-port 9898
 ```
 
-Other URL flags: `?fake=route&go=40.7850,-73.9680` drives a real route in New York, and `&detour=1` misses a turn on the way to test rerouting. `go` also takes an address. `?fake=drive` simulates driving at about 31 mph. `?fakelimit=25mph` or `?fakelimit=50` (km/h) forces a speed limit without a token, so `?fake=drive&fakelimit=25mph` shows the over-limit state. `?probe=1` runs the Phase 0 probe. Keep the simulator window visible, because macOS pauses the app's timers when it is covered.
+Other URL flags: `?fake=route&go=40.7850,-73.9680` drives a real route in New York, and `&detour=1` misses a turn on the way to test rerouting. `go` also takes an address, and `&from=40.7128,-74.0060` starts the simulated drive somewhere else. `?fake=drive` simulates driving at about 31 mph. `?fakelimit=25mph` or `?fakelimit=50` (km/h) forces a speed limit without a token, so `?fake=drive&fakelimit=25mph` shows the over-limit state. `?mapms=1000` sets the shortest time between map frames. `?probe=1` runs the Phase 0 probe. Keep the simulator window visible, because macOS pauses the app's timers when it is covered.
 
 ## Test on your glasses
 
@@ -86,6 +121,7 @@ Other URL flags: `?fake=route&go=40.7850,-73.9680` drives a real route in New Yo
 4. Put the iPhone on the same Wi-Fi as the Mac. In the Even app, open Even Hub → Scan QR. If it can't connect, allow Node in the macOS firewall or use the phone's hotspot.
 5. Allow location access when you're asked.
 6. **Lock test:** use `npm run qr:probe` instead of `npm run qr` so the probe opens. Walk or drive for about 10 minutes with the phone locked. Then long-press on the glasses. Gaps marked `bg` happened while the app was in the background.
-7. Note the `frame …ms avg` figure. It sets how often the real map strip can refresh.
+7. Note the `frame …ms avg` figure. That is for a 288×144 image. The map is half that size, so it should be faster.
+8. **Map:** open the app with `npm run qr`, long-press for the debug line, and check `map …ms`, how readable the greys are, and that speed and turns stay prompt while the map moves.
 
 For the probe, report back with: the max gap, the gap log, the average frame time, and whether the heading figure (`hdg`) shows a number while you're moving.

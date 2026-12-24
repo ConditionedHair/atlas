@@ -31,7 +31,11 @@ export function formatClock(date: Date): string {
   return `${date.getHours()}:${twoDigits(date.getMinutes())}`
 }
 
-/** One line of the 284 px road box holds roughly 28 characters. */
+/** When a trip with this long to go ends, as H:MM. */
+export const arrivalTime = (remainingSeconds: number, now = Date.now()): string =>
+  formatClock(new Date(now + remainingSeconds * 1000))
+
+/** One line of the 284 px message box holds roughly 28 characters. */
 export function clipLine(text: string, max = 28): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }

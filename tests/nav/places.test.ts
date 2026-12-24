@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSearchUrl, makePlace, parseLatLon, parsePlaces, parseSearch, resolvePlace, search } from '../../src/nav/places'
+import { buildSearchUrl, makePlace, parseLatLon, parsePlaces, parseSearch, resolvePlace, search, placeFor, sortPlaces, withRole } from '../../src/nav/places'
 
 describe('places', () => {
   it('reads coordinates but not addresses', () => {
@@ -28,5 +28,21 @@ describe('places', () => {
     await expect(search('x', null, undefined)).rejects.toThrow('No Mapbox token')
     const none = (async () => ({ ok: true, json: async () => ({ features: [] }) })) as unknown as typeof fetch
     await expect(resolvePlace({ id: '1', name: 'H', query: 'zzz' }, null, 'pk.x', none)).rejects.toThrow('zzz')
+  })
+})
+
+describe('Home and Office', () => {
+  const cafe = { id: '1', name: 'Cafe', query: 'x' }
+  const old = { id: '2', name: 'home', query: '1 Main St' }
+
+  it('turns a place already saved as Home into the shortcut', () => {
+    const places = parsePlaces(JSON.stringify([cafe, old]))
+    expect(placeFor(places, 'home')?.id).toBe('2')
+    expect(placeFor(places, 'office')).toBeUndefined()
+    expect(sortPlaces(places).map(place => place.id)).toEqual(['2', '1'])
+  })
+  it('replaces the previous Home only', () => {
+    const places = withRole(parsePlaces(JSON.stringify([cafe, old])), 'home', { id: '3', name: 'Home', query: '2 Elm St' })
+    expect(places.map(place => place.id)).toEqual(['1', '3'])
   })
 })

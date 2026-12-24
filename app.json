@@ -13,7 +13,7 @@
     {
       "name": "network",
       "desc": "Fetches map tiles, routes, traffic and place search from Mapbox.",
-      "whitelist": ["https://api.mapbox.com"]
+      "whitelist": ["https://api.mapbox.com", "https://events.mapbox.com"]
     }
   ],
   "supported_languages": ["en"]

@@ -2,12 +2,13 @@
 
 import { formatDuration } from '../format'
 import type { Route } from '../nav/directions'
-import type { Place } from '../nav/places'
+import { sortPlaces, type Place } from '../nav/places'
 
 export type MenuAction =
   | { type: 'go'; place: Place }
   | { type: 'route'; index: number }
   | { type: 'end' }
+  | { type: 'skip' }
   | { type: 'save' }
 
 export interface MenuEntry {
@@ -23,6 +24,8 @@ export interface MenuState {
   routes: Route[]
   /** index of the route in use */
   chosen: number
+  /** intermediate stops still ahead */
+  stopsLeft: number
 }
 
 export const MAX_ITEMS = 10
@@ -42,17 +45,18 @@ export function clipBytes(text: string, max = MAX_BYTES): string {
   return `${clipped.trimEnd()}…`
 }
 
-export function buildMenu({ active, places, routes, chosen }: MenuState): MenuEntry[] {
+export function buildMenu({ active, places, routes, chosen, stopsLeft }: MenuState): MenuEntry[] {
   const items: Omit<MenuEntry, 'id'>[] = []
   if (active) {
     items.push({ label: 'End route', action: { type: 'end' } })
+    if (stopsLeft > 0) items.push({ label: 'Skip stop', action: { type: 'skip' } })
     routes.forEach((route, index) => {
       if (index === chosen) return
       const via = route.summary ? ` via ${route.summary}` : ''
       items.push({ label: `${formatDuration(route.duration)}${via}`, action: { type: 'route', index } })
     })
   } else {
-    for (const place of places.slice(0, MAX_ITEMS - 1)) {
+    for (const place of sortPlaces(places).slice(0, MAX_ITEMS - 1)) {
       items.push({ label: `Go: ${place.name}`, action: { type: 'go', place } })
     }
   }

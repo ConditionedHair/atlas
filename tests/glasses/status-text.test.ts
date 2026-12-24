@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { debugText, roadText, type TripState } from '../../src/glasses/status-text'
+import { debugText, messageText, roadText, type TripState } from '../../src/glasses/status-text'
 import { RouteTracker } from '../../src/nav/progress'
 import { at, route } from '../nav/fixtures'
 
 const cruise = { hasFix: true, heading: 100.4, road: 'Elm St' }
 const trip = (over: Partial<TripState> = {}): TripState => ({
-  state: 'idle', destination: { lat: 0, lon: 0, name: 'Home' }, progress: null, error: '', ...over,
+  state: 'idle', destination: { lat: 0, lon: 0, name: 'Home' }, stops: [], progress: null, error: '', ...over,
 })
 
 describe('roadText', () => {
@@ -29,17 +29,33 @@ describe('roadText', () => {
   })
 })
 
+describe('messageText', () => {
+  it('stays empty while the panels say it all', () => {
+    expect(messageText(trip(), cruise, 'mph')).toBe('')
+    expect(messageText(trip({ state: 'navigating' }), cruise, 'mph')).toBe('')
+  })
+  it('speaks up when something needs saying', () => {
+    expect(messageText(trip(), { ...cruise, hasFix: false }, 'mph')).toBe('Waiting for GPS…')
+    expect(messageText(trip({ state: 'rerouting' }), cruise, 'mph')).toBe('Off route\nRerouting…')
+  })
+})
+
 describe('debugText', () => {
   const limit = { limit: { kind: 'unknown' }, road: null, status: 'no-match', at: 1_000 } as const
-  it('shows fix age, accuracy and limit status', () => {
+  const map = { status: 'ok', frameMs: 412.3 } as const
+  it('shows fix age, accuracy, limit status and map frame time', () => {
     const fix = { lat: 0, lon: 0, t: 4_200, accuracy: 5.2 }
-    expect(debugText({ fix, limitSource: 'matching', limit, routeOffset: null, fake: false }, 5_000))
-      .toBe('fix 0.8s ±5m  limit no road 4s')
-    expect(debugText({ fix, limitSource: 'route', limit, routeOffset: 3.4, fake: true }, 5_000))
-      .toBe('fix 0.8s ±5m  limit route  off 3m  FAKE')
+    expect(debugText({ fix, limitSource: 'matching', limit, routeOffset: null, map, fake: false }, 5_000))
+      .toBe('fix 0.8s ±5m  limit no road 4s  map 412ms')
+    expect(debugText({ fix, limitSource: 'route', limit, routeOffset: 3.4, map, fake: true }, 5_000))
+      .toBe('fix 0.8s ±5m  limit route  off 3m  map 412ms  FAKE')
   })
   it('copes without a fix', () => {
-    expect(debugText({ fix: null, limitSource: 'forced', limit, routeOffset: null, fake: false }))
-      .toBe('fix -s ±?  limit forced')
+    expect(debugText({ fix: null, limitSource: 'forced', limit, routeOffset: null, map: { status: 'idle', frameMs: null }, fake: false }))
+      .toBe('fix -s ±?  limit forced  map waiting')
+  })
+  it('says why the map is missing', () => {
+    expect(debugText({ fix: null, limitSource: 'forced', limit, routeOffset: null, map: { status: 'offline', frameMs: 400 }, fake: false }))
+      .toBe('fix -s ±?  limit forced  map offline')
   })
 })

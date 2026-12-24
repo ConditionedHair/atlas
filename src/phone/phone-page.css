@@ -1,40 +1,248 @@
-#app { display: block; }
-
+/* Apple's dark design: glass panels float over the night map, and what lies on
+   them uses the system's fills, colours and text sizes. Blue acts, green goes
+   (Go and the route), red ends. */
 main {
-  box-sizing: border-box;
-  margin: 0 auto;
-  max-width: 640px;
-  padding: 24px 20px 48px;
+  --text: #fff;
+  --dim: rgb(235 235 245 / 68%); /* secondary label, a little stronger as it lies on glass */
+  --faint: rgb(235 235 245 / 30%);
+  --fill: rgb(118 118 128 / 24%);
+  --fill-strong: rgb(118 118 128 / 40%);
+  --separator: rgb(235 235 245 / 14%);
+  --blue: #0a84ff;
+  --blue-text: #4da3ff; /* readable on glass */
+  --green: #30d158;
+  --on-green: #00230b;
+  --red: #ff453a;
+  --red-text: #ff6961;
+  --brown: #ac8e68;
+  --spring: linear(0, 0.36 12%, 0.82 26%, 1.03 40%, 1.05 50%, 1.01 68%, 1);
+  background: #141d28;
+  color: var(--text);
+  font-size: 17px;
+  height: 100%;
+  line-height: 22px;
+  overflow: hidden;
+  position: relative;
   width: 100%;
 }
 
-h2 { font-size: 15px; margin: 24px 0 8px; }
+main button, main input { color: inherit; font: inherit; }
+main button {
+  background: none; border: 0; cursor: pointer; min-height: 44px; padding: 0; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.4s var(--spring), background-color 0.2s, opacity 0.15s;
+}
+main button:active:not(:disabled) { opacity: 0.6; }
+main button:disabled { cursor: default; opacity: 0.4; }
+main button:focus-visible, main a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+main h2, main h3, main p, main ul, main ol, main dl, main dd { margin: 0; padding: 0; }
+main ul, main ol { list-style: none; }
+main small { color: var(--dim); display: block; font-size: 13px; font-weight: 400; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-input, select, button {
-  background: #333;
-  border: 1px solid #555;
-  border-radius: 8px;
-  box-sizing: border-box;
-  color: inherit;
-  font: inherit;
-  font-size: 16px;
-  min-height: 44px;
-  padding: 10px 12px;
+/* The map draws the glass (lens.ts). Until it has, the panels are frosted. */
+.glass {
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); background: rgb(28 28 30 / 72%);
+  border-radius: var(--radius); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 20%), 0 8px 24px rgb(0 0 0 / 22%); isolation: isolate;
+  position: relative;
+}
+.glass[data-lens] { -webkit-backdrop-filter: none; backdrop-filter: none; background: none; box-shadow: 0 8px 24px rgb(0 0 0 / 22%); }
+/* The position and the pins lie on top of the map, so its glass can't blur them. */
+.glass[data-lens]::before {
+  --soft: transparent, #000 24px, #000 calc(100% - 24px), transparent;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: inherit; content: ''; inset: 0;
+  mask: linear-gradient(var(--soft)) intersect, linear-gradient(90deg, var(--soft)); position: absolute; z-index: -1;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass[data-lens] { background: #1c1c1e; }
 }
 
-form, .row {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0;
+.icon, .turn-arrow {
+  fill: none; flex: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2;
 }
+.icon { height: 22px; width: 22px; }
+.filled { fill: currentColor; fill-rule: evenodd; stroke: none; }
 
-form input { flex: 1 1 160px; min-width: 0; }
+/* Map */
+/* Isolated, so that its logo and pins stay below the panels. */
+.map-pane { inset: 0; isolation: isolate; position: absolute; }
+/* Mapbox's own styles set the position, so this is sized, not placed. */
+.map { height: 100%; width: 100%; }
+.map button { min-height: 0; }
+.map-message { color: var(--dim); left: 32px; position: absolute; right: 32px; text-align: center; top: 38%; }
+.map .mapboxgl-ctrl-bottom-left, .map .mapboxgl-ctrl-bottom-right { bottom: var(--sheet-height); }
+main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { bottom: calc(var(--sheet-height) + 72px); }
 
-.row-text { flex: 1; min-width: 0; }
-.dim { color: #a5a5a5; font-size: 13px; }
-.speed { font-size: 56px; font-weight: 700; }
-.speed.over { color: #ff6b6b; }
-.trip { font-size: 18px; margin: 8px 0; white-space: pre-line; }
-.road { margin: 8px 0; }
+.puck {
+  background: var(--blue); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px rgb(0 0 0 / 45%); box-sizing: border-box;
+  height: 24px; width: 24px;
+}
+.puck.pointing { height: 38px; width: 38px; }
+.puck.pointing::before {
+  background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); content: ''; height: 19px; left: 8px;
+  position: absolute; top: 5px; width: 16px;
+}
+.puck.stale { background: #8e8e93; }
+
+.map-pin {
+  align-items: center; background: var(--text); border-radius: 50%; color: #1c1c1e; display: flex; flex: none;
+  font-size: 13px; font-weight: 700; height: 24px; justify-content: center; width: 24px;
+}
+.map-pin.end { background: var(--green); border: 7px solid var(--text); box-sizing: border-box; }
+
+/* Over the map */
+.top {
+  left: 12px; pointer-events: none; position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top));
+}
+.banner { align-items: center; display: flex; gap: 14px; margin-bottom: 10px; padding: 14px 20px; }
+.banner div { min-width: 0; }
+.banner strong { display: block; font-size: 28px; line-height: 34px; overflow-wrap: anywhere; }
+.banner span { color: var(--dim); font-size: 17px; }
+.turn-arrow { height: 44px; width: 44px; }
+.turn-arrow text { fill: currentColor; font-size: 11px; font-weight: 700; stroke: none; }
+
+.controls { align-items: flex-start; display: flex; justify-content: space-between; }
+.speed {
+  align-items: baseline; box-sizing: border-box; display: flex; gap: 5px; min-height: 48px; padding: 9px 16px;
+}
+.speed strong { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 28px; }
+.speed span { color: var(--dim); font-size: 13px; }
+.speed .limit {
+  align-self: center; background: #fff; border-radius: 8px; color: #111b26; font-size: 15px; margin: 0 -6px 0 6px; min-width: 20px;
+  padding: 3px 6px; text-align: center;
+}
+.speed.over strong { color: var(--red-text); }
+
+.map-buttons { display: grid; gap: 10px; pointer-events: auto; }
+.map-buttons button { border-radius: 50%; height: 48px; width: 48px; }
+.map-buttons button:active { transform: scale(1.08); }
+.round-glass { display: grid; height: 48px; place-items: center; }
+
+.toast {
+  align-items: center; animation: fade 0.3s ease-out; bottom: calc(var(--sheet-height) + var(--keyboard) + 10px); display: flex; gap: 8px; left: 12px;
+  margin: 0 auto; max-width: 520px; min-height: 52px; padding: 0 8px 0 20px; position: absolute; right: 12px; z-index: 2;
+}
+.toast span { flex: 1; font-size: 15px; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+.toast button { color: var(--blue-text); font-weight: 600; padding: 0 12px; }
+
+/* Sheet: floats, its corners follow the screen's. It sits on the keyboard when that is open. */
+.sheet {
+  bottom: calc(8px + var(--keyboard)); display: flex; flex-direction: column; left: 8px; margin: 0 auto; max-height: 68%;
+  max-width: 560px; position: absolute; right: 8px;
+}
+.sheet-glass { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+.sheet-content {
+  animation: appear 0.3s ease-out; display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+}
+.sheet-content > * { flex: none; }
+/* 5 px to see, 44 px to hit: it reaches over the sheet's edge into the first row's margin. */
+.sheet .grabber { flex: none; height: 20px; margin: 0 auto -4px; min-height: 0; position: relative; touch-action: none; width: 100px; z-index: 1; }
+.grabber::before { background: var(--faint); border-radius: 3px; content: ''; height: 5px; left: 32px; position: absolute; top: 6px; width: 36px; }
+.grabber + .sheet-content { padding-top: 6px; }
+.sheet.collapsed .sheet-content > :nth-child(n + 2) { display: none; }
+.sheet.collapsed .sheet-header { margin-bottom: 0; }
+/* Only the suggestions scroll: the search bar always stays in view. */
+.sheet-content:has(.picker-body) { overflow: hidden; }
+.sheet-content > .picker-body { flex: 0 1 auto; margin: 0 -16px -16px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
+.typing .sheet { max-height: calc(100% - var(--keyboard) - var(--hidden-top) - env(safe-area-inset-top) - 16px); }
+.typing .sheet-content { padding-bottom: 16px; }
+/* Full height while searching, so the search bar doesn't move as suggestions come and go. */
+.typing .sheet:has(.search :focus) { height: 100%; }
+.typing .top { visibility: hidden; }
+
+@keyframes appear { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade { from { opacity: 0; } }
+
+.sheet-header { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 12px; padding-left: 4px; }
+.sheet h2 { font-size: 22px; line-height: 28px; min-width: 0; overflow-wrap: anywhere; }
+.sheet h3 { color: var(--dim); font-size: 15px; font-weight: 600; line-height: 20px; margin: 24px 16px 8px; }
+.sheet .round { display: grid; flex: none; place-items: center; width: 44px; }
+.sheet .round .icon { height: 18px; stroke-width: 2.4; width: 18px; }
+/* 30 px to see, 44 px to hit */
+.sheet-header .round { background: radial-gradient(circle, var(--fill-strong) 15px, transparent 15.5px); color: var(--dim); margin: -4px -7px -4px 0; }
+.sheet-header .round .icon { height: 15px; stroke-width: 3; width: 15px; }
+.sheet .text { color: var(--blue-text); flex: none; padding: 0 8px; }
+.sheet .remove { color: var(--red-text); }
+.note { color: var(--dim); font-size: 13px; line-height: 18px; }
+.sheet .note { margin: 8px 16px; }
+.note a { color: var(--blue-text); text-decoration: none; }
+
+.search { align-items: center; background: var(--fill); border-radius: 24px; display: flex; gap: 8px; padding: 0 2px 0 14px; }
+.search .icon { color: var(--dim); height: 20px; width: 20px; }
+.search input { background: none; border: 0; flex: 1; height: 48px; min-width: 0; outline: 0; padding: 0; }
+.sheet ::placeholder { color: var(--dim); opacity: 1; }
+main input { caret-color: var(--blue); }
+
+.badge {
+  background: var(--fill-strong); border-radius: 50%; color: var(--blue-text); display: grid; flex: none; height: 32px; place-items: center; width: 32px;
+}
+.badge .icon { height: 18px; width: 18px; }
+.badge.home { background: var(--blue); color: #fff; }
+.badge.office { background: var(--brown); color: #fff; }
+.badge.star { color: #ffd60a; }
+.label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.shortcuts { display: flex; gap: 8px; margin-top: 16px; }
+.shortcut-tile { position: relative; width: 96px; }
+.sheet .shortcut {
+  display: grid; gap: 6px; justify-items: center; text-align: center; touch-action: manipulation; user-select: none;
+  -webkit-touch-callout: none; -webkit-user-select: none; width: 100%;
+}
+.shortcut .badge { height: 60px; width: 60px; }
+.shortcut .badge .icon { height: 28px; width: 28px; }
+.shortcut .label { font-size: 15px; line-height: 20px; max-width: 100%; }
+/* 24 px to see, 44 px to hit, mostly beside the icon */
+.sheet .edit { display: grid; height: 44px; left: 56px; place-items: center; position: absolute; top: -12px; width: 44px; }
+.edit::before { background: #636366; border-radius: 50%; content: ''; height: 24px; left: 10px; position: absolute; top: 10px; width: 24px; }
+.edit .icon { height: 13px; position: relative; width: 13px; }
+
+/* Grouped lists; the lines start where the text does. */
+.list, .group, .itinerary, .routes { background: var(--fill); border-radius: 22px; overflow: hidden; }
+.sheet .list-item { align-items: center; border-radius: 0; display: flex; gap: 12px; min-height: 60px; padding: 8px 16px; text-align: left; width: 100%; }
+.sheet .list-item:active, .sheet .route:active { background: var(--fill-strong); opacity: 1; }
+.list li, .itinerary li { position: relative; }
+.list li + li::before, .itinerary li + li::before, .field + .field {
+  background: linear-gradient(var(--separator), var(--separator)) no-repeat 0 0 / 100% 0.5px;
+}
+.list li + li::before, .itinerary li + li::before { content: ''; height: 1px; left: 60px; position: absolute; right: 16px; top: 0; }
+.list .setting + .setting::before { left: 16px; }
+.picker-body > .list:first-child { margin-top: 16px; }
+.setting { align-items: center; display: flex; min-height: 60px; padding: 0 8px 0 16px; }
+.field { background: none; border: 0; border-radius: 0; box-sizing: border-box; display: block; height: 52px; outline: 0; padding: 0 16px; width: 100%; }
+.sheet .field + .field { background-position: 16px 0; }
+
+.segments { background: var(--fill); border-radius: 18px; display: flex; padding: 2px; }
+.segments button { border-radius: 16px; flex: 1; font-size: 15px; font-weight: 500; min-height: 32px; position: relative; }
+.segments button::after { content: ''; inset: -8px 0; position: absolute; } /* 44 px to hit */
+.segments button[aria-pressed='true'] { background: #636366; box-shadow: 0 2px 6px rgb(0 0 0 / 20%); font-weight: 600; }
+
+.sheet .itinerary { margin-top: 12px; }
+.itinerary li { align-items: center; display: flex; min-height: 48px; padding: 0 4px 0 18px; }
+.itinerary .round { color: var(--dim); width: 40px; }
+.point-name { flex: 1; margin-left: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.routes { margin-top: 12px; }
+.sheet .route { align-items: baseline; display: flex; gap: 8px; min-height: 52px; padding: 12px 16px; text-align: left; width: 100%; }
+.route + .route { border-top: 0.5px solid var(--separator); }
+.route strong { font-size: 20px; line-height: 25px; white-space: nowrap; }
+.route span { color: var(--dim); white-space: nowrap; }
+.route small { flex: 1; text-align: right; }
+.route[aria-pressed='true'] { background: var(--fill); }
+.route[aria-pressed='true'] strong { color: var(--green); }
+
+.stats { display: flex; justify-content: space-between; text-align: center; }
+.stats div { display: flex; flex: 1; flex-direction: column; }
+.stats dd { font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 28px; }
+.stats dt { color: var(--dim); font-size: 13px; line-height: 18px; order: 1; }
+
+.buttons { display: flex; gap: 10px; margin-top: 16px; }
+.buttons:first-child { margin-top: 0; }
+.buttons button { border-radius: 25px; flex: 1 1 auto; font-weight: 600; min-height: 50px; min-width: 0; padding: 0 14px; }
+.sheet .secondary { background: var(--fill-strong); color: var(--blue-text); }
+.sheet .primary { background: var(--green); color: var(--on-green); }
+.sheet .group ~ .buttons .primary { background: var(--blue); color: #fff; } /* saves, doesn't go */
+.sheet .danger { background: rgb(255 69 58 / 24%); color: var(--red-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast, .sheet-content { animation: none; }
+  main button { transition: none; }
+}

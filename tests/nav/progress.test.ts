@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseDirections } from '../../src/nav/directions'
 import { RouteTracker, isTrivial } from '../../src/nav/progress'
-import { M, at, line, northLeg, route } from './fixtures'
+import { M, at, deadEndResponse, line, northLeg, route } from './fixtures'
 
 describe('RouteTracker', () => {
   it('reports the next turn, street, limit and time left', () => {
@@ -54,6 +54,23 @@ describe('RouteTracker', () => {
     const t = new RouteTracker(r)
     t.update(at(0, 100), 10, 0)
     expect(t.update(at(8, 200), 10, 0).along).toBeCloseTo(200, 0) // nearer the way back
+  })
+  it('passes a stop at a dead end and follows the way back', () => {
+    const [r] = parseDirections(deadEndResponse)
+    const t = new RouteTracker(r)
+    t.update(at(0, 900), 10, 0)
+    expect(t.leg).toBe(0)
+    const p = t.update(at(0, 985), 10, 0)
+    expect(t.leg).toBe(1)
+    expect(p.arrived).toBe(false)
+    for (const n of [900, 800, 700, 600]) t.update(at(0, n), 10, 180)
+    expect(t.progress?.along).toBeCloseTo(1400, 0)
+    expect(t.progress?.offRoute).toBe(false)
+  })
+  it('does not count the end of the route as reached before its stop', () => {
+    const t = new RouteTracker(parseDirections(deadEndResponse)[0])
+    for (let i = 0; i < 4; i++) expect(t.update(at(0, 5), 0, null).arrived).toBe(false)
+    expect(t.progress?.along).toBeCloseTo(5, 0)
   })
   it('skips steps that need no action', () => {
     const s = { name: '', instruction: '', at: 0 }

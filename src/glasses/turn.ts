@@ -5,9 +5,10 @@ import { toRadians } from '../location/geo'
 import type { Step } from '../nav/directions'
 import type { Units } from '../units'
 import { boldFont, context2d } from './canvas'
+import { drawSegments, segmentWidth } from './segments'
 
-export const TURN_WIDTH = 284
-export const TURN_HEIGHT = 56
+export const TURN_WIDTH = 220
+export const TURN_HEIGHT = 72
 
 export type Arrow =
   | { kind: 'none' }
@@ -20,6 +21,8 @@ export type Arrow =
 export interface TurnModel {
   arrow: Arrow
   distance: string
+  /** the street to turn onto, or the current one without a trip */
+  street: string
 }
 
 const ANGLES: Record<string, number> = {
@@ -36,13 +39,13 @@ export function arrowFor(step: Step | null): Arrow {
   return { kind: 'turn', angle: ANGLES[step.modifier ?? 'straight'] ?? 0 }
 }
 
-export const NO_TURN: TurnModel = { arrow: { kind: 'none' }, distance: '' }
+export const NO_TURN: TurnModel = { arrow: { kind: 'none' }, distance: '', street: '' }
 /** closer than this, the panel says "now" */
 const NOW_METRES = 15
 
-export function turnModel(next: Step | null, toNext: number, units: Units): TurnModel {
+export function turnModel(next: Step | null, toNext: number, units: Units, street = ''): TurnModel {
   if (!next) return NO_TURN
-  return { arrow: arrowFor(next), distance: toNext < NOW_METRES ? 'now' : formatDistance(toNext, units) }
+  return { arrow: arrowFor(next), distance: toNext < NOW_METRES ? 'now' : formatDistance(toNext, units), street }
 }
 
 export const turnKey = (model: TurnModel): string => JSON.stringify(model)
@@ -118,6 +121,38 @@ function drawArrow(ctx: CanvasRenderingContext2D, arrow: Arrow): void {
   }
 }
 
+const RIGHT = TURN_WIDTH - 2
+const DIGIT_HEIGHT = 28
+const DISTANCE_TOP = 8
+const ARROW_SCALE = 0.72
+/** width of the arrow drawings before scaling */
+const ARROW_SIZE = 64
+
+/** Draws the distance against the right edge and returns where it starts. */
+function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
+  const [value, unit = ''] = distance.split(' ')
+  const baseline = DISTANCE_TOP + DIGIT_HEIGHT
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'alphabetic'
+  if (!unit) { // "now"
+    ctx.font = boldFont(28)
+    ctx.fillText(value, RIGHT, baseline)
+    return RIGHT - ctx.measureText(value).width
+  }
+  ctx.font = boldFont(14)
+  ctx.fillText(unit.toUpperCase(), RIGHT, baseline)
+  const left = RIGHT - ctx.measureText(unit.toUpperCase()).width - 6 - segmentWidth(value, DIGIT_HEIGHT)
+  drawSegments(ctx, value, left, DISTANCE_TOP, DIGIT_HEIGHT)
+  return left
+}
+
+/** Cuts text to the width of the panel. */
+function fitText(ctx: CanvasRenderingContext2D, text: string): string {
+  let fitted = text
+  while (fitted && ctx.measureText(fitted).width > RIGHT) fitted = `${fitted.replace(/…$/, '').slice(0, -1).trimEnd()}…`
+  return fitted
+}
+
 export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
   canvas.width = TURN_WIDTH
   canvas.height = TURN_HEIGHT
@@ -126,11 +161,19 @@ export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
   ctx.fillRect(0, 0, TURN_WIDTH, TURN_HEIGHT)
   ctx.fillStyle = '#fff'
   ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 7
-  ctx.lineJoin = 'round'
-  drawArrow(ctx, model.arrow)
-  ctx.font = boldFont(40)
-  ctx.textAlign = 'left'
+  if (model.distance) {
+    const left = drawDistance(ctx, model.distance)
+    ctx.save()
+    ctx.translate(left - 6 - ARROW_SIZE * ARROW_SCALE, 2)
+    ctx.scale(ARROW_SCALE, ARROW_SCALE)
+    ctx.lineWidth = 6
+    ctx.lineJoin = 'round'
+    drawArrow(ctx, model.arrow)
+    ctx.restore()
+  }
+  ctx.font = boldFont(18)
+  ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
-  ctx.fillText(model.distance, 72, 30)
+  // Without a turn the street moves up into the corner.
+  ctx.fillText(fitText(ctx, model.street), RIGHT, model.distance ? 58 : 14)
 }

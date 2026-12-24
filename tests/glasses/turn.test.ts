@@ -11,6 +11,9 @@ describe('turn panel', () => {
     expect(arrowFor(step('arrive', 'left')).kind).toBe('arrive')
     expect(arrowFor(null).kind).toBe('none')
   })
+  it('names the street', () => {
+    expect(turnModel(step('turn', 'right'), 300, 'kmh', 'Elm St').street).toBe('Elm St')
+  })
   it('says "now" at the turn', () => {
     expect(turnModel(step('turn', 'right'), 8, 'mph').distance).toBe('now')
     expect(turnModel(step('turn', 'right'), 84, 'kmh').distance).toBe('80 m')

@@ -31,6 +31,7 @@ export interface Progress {
   road: string
   limit: SpeedLimit
   offRoute: boolean
+  /** at the end of the route, past all its stops */
   arrived: boolean
 }
 
@@ -53,7 +54,22 @@ export class RouteTracker {
   private started = false
   private last: Progress | null = null
 
-  constructor(readonly route: Route) {}
+  /**
+   * `leg` counts the stops already passed. Only the current leg is matched, so
+   * a stop at the end of a dead end isn't skipped, and leaving it the same way
+   * isn't taken for driving backwards.
+   */
+  constructor(readonly route: Route, public leg = 0) {
+    this.along = this.legStart
+  }
+
+  private get legStart(): number {
+    return this.route.stops[this.leg - 1] ?? 0
+  }
+
+  private get legEnd(): number {
+    return this.route.stops[this.leg] ?? this.route.distance
+  }
 
   get progress(): Progress | null {
     return this.last
@@ -65,10 +81,10 @@ export class RouteTracker {
     // Look near the last position first, so a route that crosses or doubles
     // back on itself doesn't make progress jump.
     let s = this.started
-      ? this.snap(fix, this.along - 60, this.along + Math.max(300, speed * 10))
-      : this.snap(fix, 0, Infinity)
+      ? this.snap(fix, Math.max(this.legStart, this.along - 60), Math.min(this.legEnd, this.along + Math.max(300, speed * 10)))
+      : this.snap(fix, this.legStart, this.legEnd)
     if (s.offset > limit) {
-      const nearest = this.snap(fix, 0, Infinity)
+      const nearest = this.snap(fix, this.legStart, this.legEnd)
       if (nearest.offset <= limit) s = nearest
     }
     const onLine = s.offset <= limit
@@ -81,8 +97,18 @@ export class RouteTracker {
       this.along = s.along
       this.started = true
     }
-    this.last = this.describe(this.along, s, this.bad >= TRACKING.offRouteFixes)
+    const offRoute = this.bad >= TRACKING.offRouteFixes
+    if (onLine && !offRoute && s.offset <= TRACKING.offRouteMetres) this.passStops()
+    this.last = this.describe(this.along, s, offRoute)
     return this.last
+  }
+
+  private passStops(): void {
+    const { stops } = this.route
+    while (this.leg < stops.length && stops[this.leg] - this.along <= TRACKING.arriveMetres) {
+      this.along = stops[this.leg]
+      this.leg++
+    }
   }
 
   private describe(along: number, s: Snap, offRoute: boolean): Progress {
@@ -102,7 +128,7 @@ export class RouteTracker {
       along, offset: s.offset, remaining, remainingSeconds, next,
       toNext: next ? Math.max(0, next.at - along) : remaining,
       road, limit: r.limits[seg], offRoute,
-      arrived: this.started && !offRoute && s.offset <= TRACKING.offRouteMetres && remaining <= TRACKING.arriveMetres,
+      arrived: this.started && !offRoute && this.leg === r.stops.length && s.offset <= TRACKING.offRouteMetres && remaining <= TRACKING.arriveMetres,
     }
   }
 
@@ -113,8 +139,8 @@ export class RouteTracker {
     const kx = ky * Math.cos(toRadians(p.lat))
     let best: Snap = { seg: 0, along: 0, offset: Infinity }
     for (let i = 0; i < coords.length - 1; i++) {
-      if (cumDistance[i + 1] < from) continue
-      if (cumDistance[i] > to) break
+      if (cumDistance[i + 1] <= from) continue
+      if (cumDistance[i] >= to) break
       const ax = (coords[i].lon - p.lon) * kx
       const ay = (coords[i].lat - p.lat) * ky
       const dx = (coords[i + 1].lon - coords[i].lon) * kx
@@ -124,6 +150,7 @@ export class RouteTracker {
       const offset = Math.hypot(ax + t * dx, ay + t * dy)
       if (offset < best.offset) best = { seg: i, along: cumDistance[i] + t * (cumDistance[i + 1] - cumDistance[i]), offset }
     }
-    return best
+    // A stop right where the leg starts leaves nothing to match.
+    return best.offset === Infinity && (from > 0 || to < Infinity) ? this.snap(p, 0, Infinity) : best
   }
 }

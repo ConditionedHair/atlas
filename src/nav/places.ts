@@ -8,9 +8,13 @@ import { asArray, asObject, asString, isFiniteNumber } from '../json'
 import type { LatLon } from '../location/geo'
 import type { Destination } from './directions'
 
+export type PlaceRole = 'home' | 'office'
+
 interface PlaceBase {
   id: string
   name: string
+  /** set for the Home and Office shortcuts */
+  role?: PlaceRole
 }
 
 /** Kept as the address the user typed. */
@@ -58,11 +62,33 @@ function isPlace(value: unknown): value is Place {
 
 export function parsePlaces(json: string | null | undefined): Place[] {
   try {
-    return asArray(JSON.parse(json || '[]')).filter(isPlace)
+    return adoptRoles(asArray(JSON.parse(json || '[]')).filter(isPlace))
   } catch {
     return []
   }
 }
+
+export const ROLE_NAMES: Record<PlaceRole, string> = { home: 'Home', office: 'Office' }
+const ROLES: PlaceRole[] = ['home', 'office']
+
+export const placeFor = (places: Place[], role: PlaceRole): Place | undefined => places.find(place => place.role === role)
+
+/** Places saved as "Home" or "Office" before those were shortcuts become them. */
+function adoptRoles(places: Place[]): Place[] {
+  return ROLES.reduce((list, role) => {
+    if (placeFor(list, role)) return list
+    const named = list.find(place => !place.role && place.name.trim().toLowerCase() === role)
+    return list.map(place => (place === named ? { ...place, role } : place))
+  }, places)
+}
+
+/** Adds a Home or Office, replacing the one there was. */
+export const withRole = (places: Place[], role: PlaceRole, place: Place): Place[] =>
+  [...places.filter(other => other.role !== role), { ...place, role }]
+
+/** Home, Office, then the rest as saved. */
+export const sortPlaces = (places: Place[]): Place[] =>
+  [...ROLES.flatMap(role => placeFor(places, role) ?? []), ...places.filter(place => !place.role)]
 
 export function buildSearchUrl(query: string, near: LatLon | null, token: string, limit = 5): string {
   const params = new URLSearchParams({ q: query.slice(0, 256), limit: String(limit), access_token: token })

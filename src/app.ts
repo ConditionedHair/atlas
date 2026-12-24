@@ -1,7 +1,7 @@
-// Atlas — Phase 3: speed + limit HUD, turn-by-turn navigation and a map.
+// Atlas: speed + limit HUD, turn-by-turn navigation and a map, on the glasses and the phone.
 //
 // Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
-// context menu = start a saved trip, end it, or switch route.
+// context menu = start a saved trip, end it, skip a stop, or switch route.
 // URL flags for testing are described in config.ts.
 
 import { waitForEvenAppBridge, type AppLocation, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
@@ -16,26 +16,31 @@ import { NO_TURN, turnModel, type TurnModel } from './glasses/turn'
 import { UNKNOWN_LIMIT, type SpeedLimit } from './limit/maxspeed'
 import { SpeedLimitService } from './limit/service'
 import { startFakeLocation, startFakeRoute } from './location/fake'
+import { DrivingDetector } from './location/driving'
 import type { LatLon } from './location/geo'
 import { MotionTracker, toFix, type Fix, type Motion } from './location/motion'
 import { FakeLocationSource, PhoneLocationSource, type LocationSource } from './location/source'
 import { MapPanel } from './map/map-panel'
-import { predictPose } from './map/predict'
+import { predictPose, type Pose } from './map/predict'
 import type { Destination, Profile } from './nav/directions'
+import { addStop, movePoint, removePoint } from './nav/itinerary'
 import { Navigator } from './nav/navigator'
-import { makePlace, resolvePlace, search, type Place } from './nav/places'
+import { ROLE_NAMES, makePlace, placeFor, resolvePlace, search, withRole, type Place, type PlaceRole } from './nav/places'
+import { TripPlanner } from './nav/planner'
 import { renderPhonePage } from './phone/phone-page'
 import type { PhoneActions } from './phone/types'
+import { phoneView } from './phone/view'
 import {
   createLastPositionSaver, loadLastPosition, loadPlaces, loadProfile, loadUnits, savePlaces, saveProfile, saveUnits,
   type LastPosition,
 } from './storage'
-import { otherUnits, unitLabel, type Units } from './units'
+import { otherUnits, type Units } from './units'
 
 const RENDER_INTERVAL_MS = 1_000
 /** How often the map may move on; the frame throttle decides what is really sent. */
 const MAP_INTERVAL_MS = 100
 const NOTICE_MS = 4_000
+const STOP_NOTICE_MS = 8_000
 const LOOKUP_NOTICE_MS = 15_000
 const LOOKUP_ERROR_MS = 6_000
 const LOCATION_REFUSED_MS = 60_000
@@ -66,6 +71,8 @@ class AtlasApp {
   /** when `lastFix` arrived, by our own clock */
   private lastFixAt = 0
   private motion: Motion = { speed: 0, heading: null }
+  /** the heading to show: lined up with the road when driving */
+  private heading: number | null = null
   /** short-lived message shown on the glasses, e.g. "Saved" */
   private notice = { text: '', until: 0 }
   /** bumped by every trip start or end, so a slow lookup can't override a newer choice */
@@ -79,9 +86,12 @@ class AtlasApp {
   private readonly token: string | undefined
   private readonly lastPosition: LastPosition | null
   private readonly motionTracker = new MotionTracker()
+  private readonly drivingDetector = new DrivingDetector()
   private readonly limits: SpeedLimitService
   private readonly navigator: Navigator
   private readonly map: MapPanel
+  /** the trip being previewed on the phone */
+  private readonly planner: TripPlanner
   private readonly screen: GlassesScreen
   private readonly phoneActions: PhoneActions
   private readonly location: LocationSource
@@ -103,16 +113,27 @@ class AtlasApp {
     this.navigator.profile = saved.profile
     this.map = new MapPanel(this.token, () => this.updateMap())
     this.screen = new GlassesScreen(bridge, config.mapIntervalMs ?? undefined)
+    this.navigator.onStop = (name, number, total) => this.tell(`Stop ${number} of ${total}\n${clipLine(name)}`, STOP_NOTICE_MS)
+    this.navigator.onEditRejected = () => this.tell('No route that way.\nStops not changed.')
+    this.planner = new TripPlanner(this.token, () => this.renderPhone())
     this.location = this.createLocationSource()
     this.phoneActions = {
       toggleUnits: () => void this.toggleUnits(),
       setProfile: profile => this.setProfile(profile),
       search: query => search(query, this.near(), this.token),
-      go: destination => this.go(destination),
-      goPlace: place => this.goPlace(place),
+      resolve: place => resolvePlace(place, this.near(), this.token),
+      plan: destination => this.setPlan([destination]),
+      retryPlan: () => this.setPlan(this.planner.points),
+      cancelPlan: () => this.planner.clear(),
+      chooseRoute: index => (this.navigator.active ? this.navigator.choose(index) : this.planner.choose(index)),
+      startTrip: () => this.startPlannedTrip(),
       endTrip: () => this.endTrip(),
+      addStop: stop => this.editPoints(points => addStop(points, stop)),
+      movePoint: (point, by) => this.editPoints(points => movePoint(points, point, by)),
+      removePoint: point => this.editPoints(points => removePoint(points, point)),
       addPlace: (name, where) => this.addPlace(name, where),
-      removePlace: place => void this.setPlaces(this.places.filter(other => other !== place)),
+      setRolePlace: (role, where) => this.addPlace(ROLE_NAMES[role], where, role),
+      removePlace: place => this.removePlace(place),
     }
     this.renderPhone()
   }
@@ -149,8 +170,12 @@ class AtlasApp {
     this.motion = this.motionTracker.update(fix)
     this.lastFix = fix
     this.lastFixAt = Date.now()
+    const { speed, heading } = this.motion
+    const driving = this.drivingDetector.update(speed, this.lastFixAt)
+    this.heading = driving && heading !== null ? this.map.roadHeading(fix, heading) : heading
     this.saveLastPosition(fix)
     void this.navigator.onFix(fix, this.motion)
+    if (this.planner.state === 'waiting') this.setPlan(this.planner.points)
     if (!this.isOnDrivingRoute()) void this.limits.onFix(fix).then(() => this.render())
     void this.render()
   }
@@ -182,39 +207,45 @@ class AtlasApp {
 
   /** Runs apart from `render`: the map must never hold up speed and turns. */
   private updateMap(): void {
-    if (!this.ready || this.exiting || !this.lastFix) return
-    const { route, progress, state } = this.navigator
-    const pose = predictPose(
+    const pose = this.currentPose()
+    if (!this.ready || this.exiting || !pose) return
+    void this.screen.updateMap(this.map.frame({ ...pose, speed: this.motion.speed, route: this.navigator.route }))
+  }
+
+  /** Where we are right now, worked out from the last fix. */
+  private currentPose(): Pose | null {
+    if (!this.lastFix) return null
+    const { route, progress, state, profile } = this.navigator
+    return predictPose(
       {
         position: this.lastFix,
-        ...this.motion,
+        speed: this.motion.speed,
+        heading: this.heading,
         route: state === 'navigating' ? route : null,
         along: progress?.along ?? 0,
         offset: progress?.offset ?? Infinity,
+        alignToRoad: profile !== 'walking',
       },
       Date.now() - this.lastFixAt,
     )
-    void this.screen.updateMap(this.map.frame({ ...pose, speed: this.motion.speed, route }))
   }
 
   private renderPhone(): void {
-    const { active, progress, profile } = this.navigator
-    const hud = this.hudModel()
-    const turn = this.turnModel()
-    const road = this.roadText()
-    const instruction = turn.distance && `${turn.distance}: ${progress?.next?.instruction ?? ''}`
-    const view = {
-      speed: hud.speed,
-      unit: unitLabel(this.units),
-      limit: hud.limit,
-      over: hud.over,
-      trip: active ? [instruction, road].filter(Boolean).join('\n') : '',
-      road: active ? '' : road.replace('\n', ' · '),
+    const view = phoneView({
+      hud: this.hudModel(),
+      turn: this.turnModel(),
+      road: this.roadText(),
+      notice: this.currentNotice() !== '',
       debug: this.debugText(),
-      active,
-      profile,
+      units: this.units,
       places: this.places,
-    }
+      position: this.near(),
+      live: this.lastFix !== null,
+      pose: () => this.currentPose(),
+      navigator: this.navigator,
+      planner: this.planner,
+      token: this.token,
+    })
     renderPhonePage(this.root, view, this.phoneActions)
   }
 
@@ -225,8 +256,8 @@ class AtlasApp {
   }
 
   private menu(): MenuEntry[] {
-    const { active, routes, chosen } = this.navigator
-    return buildMenu({ active, places: this.places, routes, chosen })
+    const { active, routes, chosen, stops } = this.navigator
+    return buildMenu({ active, places: this.places, routes, chosen, stopsLeft: stops.length })
   }
 
   private hudModel(): HudModel {
@@ -237,11 +268,11 @@ class AtlasApp {
   }
 
   private turnModel(): TurnModel {
-    const { state, progress, destination } = this.navigator
+    const { state, progress, points } = this.navigator
     if (state === 'idle') return { ...NO_TURN, street: this.limits.snapshot.road ?? '' }
     if (state !== 'navigating' || !progress) return NO_TURN
     const { next, toNext } = progress
-    const street = next?.type === 'arrive' ? destination?.name : next?.name
+    const street = next?.type === 'arrive' ? points[0]?.name : next?.name
     return turnModel(next, toNext, this.units, street)
   }
 
@@ -290,12 +321,44 @@ class AtlasApp {
 
   private go(destination: Destination): void {
     this.lookupId++
-    void this.navigator.start(destination)
+    this.planner.clear()
+    void this.navigator.start([destination])
   }
 
-  private endTrip(): void {
+  private setPlan(points: Destination[]): void {
+    void this.planner.set(points, this.near(), this.navigator.profile)
+  }
+
+  private startPlannedTrip(): void {
+    const { points, routes, chosen } = this.planner
+    if (!points.length) return
+    this.lookupId++
+    void this.navigator.start(points, { routes, chosen })
+    this.planner.clear()
+    void this.render()
+  }
+
+  /** Changes the running trip, or the one being planned. */
+  private editPoints(edit: (points: Destination[]) => Destination[]): void {
+    const { navigator, planner } = this
+    const points = navigator.active ? navigator.points : planner.points
+    const edited = edit(points)
+    if (edited === points) return
+    if (navigator.active) void navigator.setPoints(edited)
+    else this.setPlan(edited)
+  }
+
+  /** Returns what brings the trip back, unless a new one was started since. */
+  private endTrip(): () => void {
+    const { points, profile } = this.navigator
     this.lookupId++
     this.navigator.stop()
+    return () => {
+      if (this.navigator.active || !points.length) return
+      this.planner.clear()
+      this.navigator.profile = profile
+      void this.navigator.start(points)
+    }
   }
 
   private async goPlace(place: Place): Promise<void> {
@@ -327,7 +390,8 @@ class AtlasApp {
     navigator.profile = profile
     this.renderPhone()
     void saveProfile(this.bridge, profile)
-    if (navigator.destination && navigator.state !== 'arrived') void navigator.start(navigator.destination)
+    if (navigator.active && navigator.state !== 'arrived') void navigator.start(navigator.points)
+    else if (this.planner.state !== 'idle') this.setPlan(this.planner.points)
   }
 
   private async setPlaces(places: Place[]): Promise<boolean> {
@@ -338,17 +402,28 @@ class AtlasApp {
     return stored
   }
 
-  private async addPlace(name: string, where: string): Promise<string> {
+  private removePlace(place: Place): () => void {
+    const index = this.places.indexOf(place)
+    void this.setPlaces(this.places.filter(other => other !== place))
+    return () => {
+      // Home may have been set again meanwhile.
+      if (index < 0 || this.places.includes(place) || (place.role && placeFor(this.places, place.role))) return
+      void this.setPlaces(this.places.toSpliced(index, 0, place))
+    }
+  }
+
+  /** Resolves to the address that was found, or '' for coordinates. */
+  private async addPlace(name: string, where: string, role?: PlaceRole): Promise<string> {
     const spot = where.trim() || this.here()
     if (!spot) throw new Error('No GPS fix yet, so there is no spot to save.')
     const place = makePlace(name, spot)
     if (!place) throw new Error('Give the place a name.')
     // Look an address up now, so a typo shows here and not at the start of a trip.
     const found = place.query ? await resolvePlace(place, this.near(), this.token) : null
-    if (!(await this.setPlaces([...this.places, place]))) {
+    if (!(await this.setPlaces(role ? withRole(this.places, role, place) : [...this.places, place]))) {
       throw new Error('Could not store it. It will be gone after a restart.')
     }
-    return found ? `Saved. It currently finds: ${found.address}` : 'Saved.'
+    return found?.address ?? ''
   }
 
   private async saveSpot(): Promise<void> {
@@ -380,7 +455,8 @@ class AtlasApp {
     switch (action?.type) {
       case 'go': return void this.goPlace(action.place)
       case 'route': return this.navigator.choose(action.index)
-      case 'end': return this.endTrip()
+      case 'end': return void this.endTrip()
+      case 'skip': return void this.navigator.skipStop()
       case 'save': return void this.saveSpot()
     }
   }

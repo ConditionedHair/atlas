@@ -19,6 +19,8 @@ export interface LastFix extends Pose {
   route: Route | null
   /** metres from the route */
   offset: number
+  /** in a vehicle: point along the road instead of the measured direction */
+  alignToRoad: boolean
 }
 
 /** Without a new fix we stop guessing after this long. */
@@ -48,7 +50,7 @@ function routeHeading(route: Route, along: number): number {
 }
 
 export function predictPose(fix: LastFix, elapsedMs: number): Pose {
-  const { position, heading, along, speed, route, offset } = fix
+  const { position, heading, along, speed, route, offset, alignToRoad } = fix
   const seconds = Math.max(0, Math.min(MAX_AHEAD_MS, elapsedMs)) / 1000
   const moved = speed >= MIN_SPEED ? speed * seconds : 0
   if (heading === null) return { position, heading, along }
@@ -56,7 +58,7 @@ export function predictPose(fix: LastFix, elapsedMs: number): Pose {
   if (route && offset <= MAX_ROUTE_OFFSET) {
     const ahead = Math.min(route.distance, along + moved)
     if (Math.abs(angleDiff(heading, routeHeading(route, along))) <= MAX_HEADING_ERROR) {
-      return { position: pointAlong(route, ahead), heading: routeHeading(route, ahead), along: ahead }
+      return { position: pointAlong(route, ahead), heading: alignToRoad ? routeHeading(route, ahead) : heading, along: ahead }
     }
   }
 

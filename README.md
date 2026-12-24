@@ -24,24 +24,31 @@ The middle stays empty, so the road is clear.
 
 ### Trips
 
-- **Start from the phone:** search for an address or place, or paste `lat, lon`, then press **Go**. Choose car, bike or walking under "Travel by".
-- **Start from the glasses:** open the context menu and pick a saved place. The menu shows the first 9.
-- **During a trip:** the top right shows the next turn, its distance and the street to turn onto. The arrival time is above the speed. The phone page also shows time and distance left. The menu can end the trip or switch to another route.
+- **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike or walking, then press **Go**. The glasses start at the same moment.
+- **Home and Office:** the first tap asks for the address. The pencil changes it later; so does press and hold, or Settings. Saving closes the sheet and shows the address that was found.
+- **More map:** drag the handle on top of the sheet down, or tap it, to shrink the sheet to its first row.
+- **Stops:** **Add stop** works before and during a trip, up to 10 places. The arrows reorder them. The glasses show "Stop 1 of 2" at each one and carry on to the next. "Skip stop" is in the glasses menu.
+- **Search:** suggestions come while you type (3 letters or more, after a 0.3 s pause), and include your saved places. Each one is a Mapbox request.
+- **Undo:** ending a trip or removing a place can be undone for 7 seconds.
+- **Map:** it follows you on every screen frame, and turns with you during a trip. Drag it to look around; the arrow button at the top right brings it back.
+- **Start from the glasses:** open the context menu and pick a saved place. The menu shows up to 9, with Home and Office first.
+- **During a trip:** the top right shows the next turn, its distance and the street to turn onto. The arrival time is above the speed. The phone also shows time and distance left. The menu can end the trip or switch to another route.
 - **Off route:** after 3 fixes in a row more than 35 m from the route (or driving the wrong way along it), the app asks for a new route.
 - **Offline:** the current route keeps working. Failed requests are retried after 5 s, then less often, up to once a minute.
-- **Saved places:** give a name and an address, or leave the address blank to save where you are. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
+- **Saved places:** in Settings on the phone, give a name and an address, or tap **Use current location**. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
 
 ### Speed and limit
 
 - **Speed:** from GPS. If the phone gives no speed or heading, both are worked out from recent fixes.
 - **Limit:** the small ring next to the speed. `NL` means no limit, and no ring means unknown. More than 2 over the limit, the ring and the speed box get heavier.
 - **Where the limit comes from:** the route on a car trip. Otherwise it comes from Mapbox Map Matching, at most every 10 s, or sooner after 100 m.
-- **No trip running:** the top right shows the current street. The compass heading is on the phone page.
+- **No trip running:** the top right shows the current street. On the phone map, the arrow on your position shows the heading.
 
 ### Map
 
 - **What it shows:** nearby roads, the route ahead as the brightest line, and you as an arrow. The map turns so that your heading points up.
 - **No heading yet:** north is up, and you are a dot with `N ↑` in the corner. The first movement sets the heading, and it stays put when you stop.
+- **Direction:** the way you are moving, not the way you look: the SDK gives apps the glasses' tilt but no compass. In a vehicle it follows the route, or without one the nearest road (`src/map/road-heading.ts`). On foot it is the measured direction.
 - **Between GPS fixes:** fixes come about once a second, so the map works out your movement in between (`src/map/predict.ts`). On a route it follows the route line, which turns it gradually through corners. If you miss a turn, it may start turning for a second or two before the next fixes correct it.
 - **Zoom:** three steps by speed (walking, city, fast road). It zooms out at once, and back in after 45 s of slower speed, so a red light doesn't change it.
 - **Tiles:** Mapbox Streets vector tiles, only those in or right next to view. They are kept in memory, 32 at most. A tile is about 1.9 km wide, so an hour on a fast road takes a few hundred at most, and 200,000 a month are free.
@@ -81,9 +88,9 @@ src/
   app.ts        connects GPS, trips, glasses and phone page
   config.ts     URL flags and the Mapbox token
   glasses/      what the glasses show: page layout, drawings, text, menu, input
-  phone/        the page on the phone (Preact components)
+  phone/        the page on the phone: map, bottom sheet (Preact, Mapbox GL)
   location/     GPS sources (real and simulated), distances, speed and heading
-  nav/          routes, trip progress, places
+  nav/          routes, stops, trip progress, the previewed trip, places
   limit/        speed limits
   map/          the map: tiles, geometry, movement between fixes, zoom, drawing, when to send a frame
 tests/          mirrors src/

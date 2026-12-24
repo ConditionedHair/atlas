@@ -5,7 +5,7 @@ import { at, route } from '../nav/fixtures'
 
 const cruise = { hasFix: true, heading: 100.4, road: 'Elm St' }
 const trip = (over: Partial<TripState> = {}): TripState => ({
-  state: 'idle', destination: { lat: 0, lon: 0, name: 'Home' }, progress: null, error: '', ...over,
+  state: 'idle', destination: { lat: 0, lon: 0, name: 'Home' }, stops: [], progress: null, error: '', ...over,
 })
 
 describe('roadText', () => {

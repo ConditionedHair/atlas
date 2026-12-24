@@ -99,8 +99,9 @@ export class GlassesScreen {
   /** The menu belongs to the page, so changing it means rebuilding the page. */
   private syncMenu(menu: MenuEntry[], text: ScreenText): void {
     const key = menuKeyOf(menu)
-    if (key === this.menuKey) return
+    // Kept even if the labels are the same: Home may have a new address.
     this.menu = menu
+    if (key === this.menuKey) return
     this.menuKey = key
     const message = orBlank(text.message)
     const debug = orBlank(text.debug)

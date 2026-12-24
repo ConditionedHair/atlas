@@ -14,7 +14,10 @@ export interface CruiseState {
   road: string | null
 }
 
-export type TripState = Pick<Navigator, 'state' | 'destination' | 'progress' | 'error'>
+export type TripState = Pick<Navigator, 'state' | 'destination' | 'stops' | 'progress' | 'error'>
+
+/** Where the current leg ends: the next stop, or the destination. */
+const nextPointName = ({ stops, destination }: TripState): string => clipLine(stops[0]?.name ?? destination?.name ?? '')
 
 /** No trip: the current street and compass heading. */
 export function cruiseText({ hasFix, heading, road }: CruiseState): string {
@@ -37,7 +40,7 @@ export function roadText(trip: TripState, cruise: CruiseState, units: Units, now
       const { progress } = trip
       if (!progress) return destination
       const { next, remaining, remainingSeconds } = progress
-      const street = next?.type === 'arrive' ? destination : clipLine(next?.name || next?.instruction || '')
+      const street = next?.type === 'arrive' ? nextPointName(trip) : clipLine(next?.name || next?.instruction || '')
       const eta = arrivalTime(remainingSeconds, now)
       return `${street}\n${formatDuration(remainingSeconds)}  ${formatDistance(remaining, units)}  ${eta}`
     }

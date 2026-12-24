@@ -32,6 +32,8 @@ export interface Route {
   /** limit per segment (coords.length - 1) */
   limits: SpeedLimit[]
   steps: Step[]
+  /** metres from the start to each intermediate stop */
+  stops: number[]
   distance: number
   duration: number
   summary: string
@@ -39,14 +41,15 @@ export interface Route {
 
 export interface DirectionsRequest {
   from: LatLon
-  to: LatLon
+  /** intermediate stops, then the destination */
+  points: LatLon[]
   profile: Profile
   heading?: number | null
   alternatives?: boolean
 }
 
 export function buildDirectionsUrl(request: DirectionsRequest, token: string): string {
-  const { from, to, profile, heading, alternatives } = request
+  const { from, points, profile, heading, alternatives } = request
   const format = (p: LatLon) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`
   const query = new URLSearchParams({
     geometries: 'geojson',
@@ -56,9 +59,9 @@ export function buildDirectionsUrl(request: DirectionsRequest, token: string): s
     access_token: token,
   })
   if (alternatives) query.set('alternatives', 'true')
-  // Start in the direction we're travelling; the destination entry is skipped.
-  if (heading !== undefined && heading !== null) query.set('bearings', `${Math.round(heading) % 360},60;`)
-  return `https://api.mapbox.com/directions/v5/mapbox/${profile}/${format(from)};${format(to)}?${query}`
+  // Start in the direction we're travelling; the other entries are skipped.
+  if (heading !== undefined && heading !== null) query.set('bearings', `${Math.round(heading) % 360},60${';'.repeat(points.length)}`)
+  return `https://api.mapbox.com/directions/v5/mapbox/${profile}/${[from, ...points].map(format).join(';')}?${query}`
 }
 
 /** Routes from a Directions response; [] when there is none (NoRoute, NoSegment, junk). */
@@ -72,13 +75,14 @@ const lineOf = (geometry: unknown): unknown[] => asArray(asObject(geometry).coor
 
 function parseRoute(json: unknown): Route | null {
   const raw = asObject(json)
-  const leg = asObject(asArray(raw.legs)[0])
+  const legs = asArray(raw.legs).map(asObject)
   const coords = lineOf(raw.geometry).map(parseCoordinate)
-  if (coords.length < 2 || !Array.isArray(leg.steps)) return null
+  if (coords.length < 2 || !legs.length || legs.some(leg => !Array.isArray(leg.steps))) return null
 
-  const annotation = asObject(leg.annotation)
-  const durations = asArray(annotation.duration)
-  const maxspeeds = asArray(annotation.maxspeed)
+  // The route's line is one piece; annotations and steps come per leg.
+  const annotations = legs.map(leg => asObject(leg.annotation))
+  const durations = annotations.flatMap(annotation => asArray(annotation.duration))
+  const maxspeeds = annotations.flatMap(annotation => asArray(annotation.maxspeed))
   const cumDistance = [0]
   const cumTime = [0]
   const limits: SpeedLimit[] = []
@@ -88,15 +92,27 @@ function parseRoute(json: unknown): Route | null {
     limits.push(parseMaxspeed(maxspeeds[i]))
   }
   const distance = cumDistance[cumDistance.length - 1]
+  const steps: Step[] = []
+  const stops: number[] = []
+  let start = 0
+  legs.forEach((leg, index) => {
+    const end = index === legs.length - 1
+      ? coords.length - 1
+      : Math.min(start + asArray(annotations[index].duration).length, coords.length - 1)
+    steps.push(...parseSteps(asArray(leg.steps), cumDistance, start, end))
+    if (index < legs.length - 1) stops.push(cumDistance[end])
+    start = end
+  })
   return {
     coords,
     cumDistance,
     cumTime,
     limits,
-    steps: parseSteps(leg.steps, cumDistance),
+    steps,
+    stops,
     distance,
     duration: Number(raw.duration) || 0,
-    summary: asString(leg.summary),
+    summary: asString(legs[0].summary),
   }
 }
 
@@ -106,10 +122,10 @@ function parseCoordinate(json: unknown): LatLon {
   return { lat: Number(lat), lon: Number(lon) }
 }
 
-function parseSteps(json: unknown[], cumDistance: number[]): Step[] {
-  const end = cumDistance.length - 1
+/** Steps of the leg between two of the route's coordinates. */
+function parseSteps(json: unknown[], cumDistance: number[], start: number, end: number): Step[] {
   // Consecutive steps share their joining coordinate, so step starts are indexes into the route's coords.
-  let index = 0
+  let index = start
   const steps = json.map((item): Step => {
     const raw = asObject(item)
     const maneuver = asObject(raw.maneuver)
@@ -128,4 +144,23 @@ function parseSteps(json: unknown[], cumDistance: number[]): Step[] {
   const last = steps.at(-1)
   if (last?.type === 'arrive') last.at = cumDistance[end]
   return steps
+}
+
+export type RouteError = 'offline' | 'auth' | 'no-route' | 'server'
+export type RouteReply = { routes: Route[]; error: null } | { routes: []; error: RouteError }
+
+/** Never throws; without a route it says why. */
+export async function fetchRoutes(request: DirectionsRequest, token: string, fetchFn: typeof fetch): Promise<RouteReply> {
+  const failed = (error: RouteError): RouteReply => ({ routes: [], error })
+  try {
+    const res = await fetchFn(buildDirectionsUrl(request, token))
+    const json: unknown = await res.json().catch(() => null)
+    const routes = parseDirections(json)
+    if (routes.length) return { routes, error: null }
+    if (res.status === 401 || res.status === 403) return failed('auth')
+    const { code } = asObject(json)
+    return failed(code === 'NoRoute' || code === 'NoSegment' || res.status === 422 ? 'no-route' : 'server')
+  } catch {
+    return failed('offline')
+  }
 }

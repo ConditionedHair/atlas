@@ -5,7 +5,7 @@ import { M, route } from '../nav/fixtures'
 
 // The route runs 1 km north, then 1 km east.
 const fix = (over: Partial<LastFix> = {}): LastFix => ({
-  position: { lat: 500 * M, lon: 0 }, heading: 0, along: 500, speed: 12, route: route(), offset: 0, alignToRoad: true, ...over,
+  position: { lat: 500 * M, lon: 0 }, heading: 0, along: 500, speed: 12, route: route(), offset: 0, ...over,
 })
 
 describe('pointAlong', () => {
@@ -33,10 +33,10 @@ describe('predictPose', () => {
     expect(headings[3]).toBeLessThan(80)
   })
 
-  it('on foot, follows the route but keeps the measured direction', () => {
-    const pose = predictPose(fix({ heading: 20, alignToRoad: false }), 500)
-    expect(pose.along).toBeCloseTo(506, 0)
-    expect(pose.heading).toBe(20)
+  it('points along the route at walking pace too, whatever the measured direction', () => {
+    const pose = predictPose(fix({ heading: 60, speed: 1.4 }), 1000)
+    expect(pose.along).toBeCloseTo(501.4, 1)
+    expect(pose.heading).toBeCloseTo(0, 0)
   })
 
   it('goes straight on without a route, away from it, or against it', () => {

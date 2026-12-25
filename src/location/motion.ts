@@ -54,6 +54,8 @@ export interface MotionOptions {
  *   fixes: at walking pace a 1 s step (~1.4 m) is below GPS noise, so we look
  *   back (up to `courseWindowMs`) for the newest fix that is at least
  *   max(minCourseDist, accuracy) away and take the bearing from it.
+ * - On foot the derived course wins: the host may report the way the phone
+ *   points, which says little about where someone is walking.
  * - Freezes heading below `minSpeed`.
  */
 export class MotionTracker {
@@ -73,7 +75,7 @@ export class MotionTracker {
     this.speedWindowMs = options.speedWindowMs ?? 3_000
   }
 
-  update(fix: Fix): Motion {
+  update(fix: Fix, onFoot = false): Motion {
     const prev = this.history.at(-1)
     if (prev && fix.t <= prev.t) return { ...this.motion } // out-of-order / duplicate fix
 
@@ -82,7 +84,10 @@ export class MotionTracker {
     // After a longer gap, speed still comes from the previous fix, however old.
     const isSparse = this.history.length === 0
     const rawSpeed = fix.speed !== undefined && fix.speed >= 0 ? fix.speed : this.derivedSpeed(fix, prev)
-    const rawHeading = fix.heading !== undefined && fix.heading >= 0 ? fix.heading % 360 : this.derivedCourse(fix)
+    const hostHeading = fix.heading !== undefined && fix.heading >= 0 ? fix.heading % 360 : undefined
+    const rawHeading = onFoot
+      ? (this.derivedCourse(fix) ?? (this.motion.heading === null ? hostHeading : undefined))
+      : (hostHeading ?? this.derivedCourse(fix))
     this.history.push(fix)
 
     if (rawSpeed !== undefined) {

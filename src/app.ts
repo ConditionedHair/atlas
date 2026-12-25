@@ -77,7 +77,7 @@ class AtlasApp {
   /** when `lastFix` arrived, by our own clock */
   private lastFixAt = 0
   private motion: Motion = { speed: 0, heading: null }
-  /** the heading to show: lined up with the road when driving */
+  /** the heading to show: lined up with the road or path we are on */
   private heading: number | null = null
   /** short-lived message shown on the glasses, e.g. "Saved" */
   private notice = { text: '', until: 0 }
@@ -190,13 +190,13 @@ class AtlasApp {
   private onLocation(location: AppLocation): void {
     if (this.exiting) return
     const fix = toFix(location)
-    this.motion = this.motionTracker.update(fix)
+    this.motion = this.motionTracker.update(fix, !this.drivingDetector.driving)
     this.lastFix = fix
     this.lastFixAt = Date.now()
     const { speed, heading } = this.motion
     const driving = this.drivingDetector.update(speed, this.lastFixAt)
     // On rails or water the nearest road says nothing.
-    this.heading = driving && heading !== null && !this.transit.riding ? this.map.roadHeading(fix, heading) : heading
+    this.heading = heading !== null && !this.transit.riding ? this.map.roadHeading(fix, heading, !driving) : heading
     this.saveLastPosition(fix)
     void this.navigator.onFix(fix, this.motion)
     void this.transit.onFix(fix, this.motion)
@@ -238,22 +238,22 @@ class AtlasApp {
   }
 
   /** The line being followed: a route, or the path of a ride. `active`: we are on our way along it. */
-  private guide(): { route: Route | null; along: number; offset: number; active: boolean; vehicle: boolean } {
+  private guide(): { route: Route | null; along: number; offset: number; active: boolean } {
     const { ridePath } = this.transit
     if (this.transit.riding && ridePath) {
-      return { ...ridePath, active: this.transit.status?.phase === 'ride', vehicle: true }
+      return { ...ridePath, active: this.transit.status?.phase === 'ride' }
     }
-    const { route, progress, state, profile } = this.transit.active ? this.transit.walk : this.navigator
+    const { route, progress, state } = this.transit.active ? this.transit.walk : this.navigator
     return {
       route, along: progress?.along ?? 0, offset: progress?.offset ?? Infinity,
-      active: state === 'navigating', vehicle: profile !== 'walking',
+      active: state === 'navigating',
     }
   }
 
   /** Where we are right now, worked out from the last fix. */
   private currentPose(): Pose | null {
     if (!this.lastFix) return null
-    const { route, along, offset, active, vehicle } = this.guide()
+    const { route, along, offset, active } = this.guide()
     return predictPose(
       {
         position: this.lastFix,
@@ -262,7 +262,6 @@ class AtlasApp {
         route: active ? route : null,
         along,
         offset,
-        alignToRoad: vehicle,
       },
       Date.now() - this.lastFixAt,
     )

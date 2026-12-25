@@ -22,10 +22,15 @@ describe('roadHeading', () => {
     const crossing = tiles(road([-100, 0], [100, 0]), road([4, -100], [4, 100]))
     expect(roadHeading(crossing, spot(0, 0), 10)).toBeCloseTo(0, 0)
   })
-  it('keeps the heading away from roads, across them, and on paths', () => {
+  it('keeps the heading away from roads and across them, and in a vehicle on paths', () => {
     expect(roadHeading(tiles(northEast), spot(80, 0), 50)).toBe(50)
     expect(roadHeading(tiles(northEast), spot(0, 0), 130)).toBe(130)
     expect(roadHeading(tiles(road([-100, -100], [100, 100], 'path')), spot(0, 0), 50)).toBe(50)
     expect(roadHeading([], spot(0, 0), 50)).toBe(50)
+  })
+  it('follows paths on foot', () => {
+    const path = tiles(road([-100, -100], [100, 100], 'path'))
+    expect(roadHeading(path, spot(0, 0), 50, true)).toBeCloseTo(45, 0)
+    expect(roadHeading(path, spot(0, 0), 230, true)).toBeCloseTo(225, 0)
   })
 })

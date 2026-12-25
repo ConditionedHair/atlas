@@ -90,7 +90,7 @@ Your position and destination go to the relay and on to TfNSW. The relay doesn't
 
 - **What it shows:** nearby roads, the route ahead as the brightest line, and you as an arrow. The map turns so that your heading points up.
 - **No heading yet:** north is up, and you are a dot with `N ↑` in the corner. The first movement sets the heading, and it stays put when you stop.
-- **Direction:** the way you are moving, not the way you look: the SDK gives apps the glasses' tilt but no compass. In a vehicle it follows the route, or without one the nearest road (`src/map/road-heading.ts`). On foot it is the measured direction.
+- **Direction:** the way you are moving, not the way you look: the SDK gives apps the glasses' tilt but no compass. However you travel, the arrow points along the route, or without one along the nearest road (`src/map/road-heading.ts`), and on foot also along paths. Away from those, or going against the route, it is the measured direction. On foot that is measured from your movement, not from the heading the phone reports.
 - **Between GPS fixes:** fixes come about once a second, so the map works out your movement in between (`src/map/predict.ts`). On a route it follows the route line, which turns it gradually through corners. If you miss a turn, it may start turning for a second or two before the next fixes correct it.
 - **Zoom:** three steps by speed (walking, city, fast road). It zooms out at once, and back in after 45 s of slower speed, so a red light doesn't change it.
 - **Tiles:** Mapbox Streets vector tiles, only those in or right next to view. They are kept in memory, 32 at most. A tile is about 1.9 km wide, so an hour on a fast road takes a few hundred at most, and 200,000 a month are free.

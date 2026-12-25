@@ -42,8 +42,8 @@ export class MapPanel {
   }
 
   /** `heading`, lined up with the road there if its tile has loaded. */
-  roadHeading(position: LatLon, heading: number): number {
-    return roadHeading(this.nearby, position, heading)
+  roadHeading(position: LatLon, heading: number, onFoot: boolean): number {
+    return roadHeading(this.nearby, position, heading, onFoot)
   }
 
   /** The map for this moment. Also starts loading the tiles it is missing. */

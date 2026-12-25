@@ -6,23 +6,23 @@ The full plan is at `~/.claude/plans/i-want-to-create-functional-marble-*.md`.
 
 ## Current state: Phase 3, speed, limits, turn-by-turn and map
 
-```
-┌──────────────────────────────────────────────────────┐
-│                                            ↱ 0.2 mi  │
-│ │  │  ┃  │                               8th Avenue  │
-│ ┼──┼──┃──┼                                           │
-│ │  │  ┃  │        (messages and debug                │
-│ ┼──┼──▲──┼         line, only when needed)           │
-│ │  │  │  │                               ETA 23:02   │
-│                                         (35) ┌─────┐ │
-│                                              │ 31  │ │
-│                                              └─────┘ │
-└──────────────────────────────────────────────────────┘
-```
+![The glasses during a drive: the map on the left, the next turn at the top right, arrival time, speed limit and speed at the bottom right](docs/images/glasses-drive.jpg)
 
-The middle stays empty, so the road is clear.
+The middle stays empty, so the road is clear. Messages and the debug line appear there only when needed.
+
+On the phone, you pick the destination and route, then follow the trip:
+
+<p align="center">
+  <img src="docs/images/phone-plan.png" width="30%" alt="Choosing between two car routes on the phone">
+  <img src="docs/images/phone-drive.png" width="30%" alt="The phone during a drive, with the next turn, speed and arrival time">
+  <img src="docs/images/phone-transit.png" width="30%" alt="Choosing a public transport journey to Manly Wharf on the phone">
+</p>
+
+<sub>The screens are from the simulator and a browser, with simulated GPS. The glasses display is laid over photos to show roughly how it looks when worn.</sub>
 
 ### Trips
+
+![The glasses during a walk: the route ahead on the map, the next turn and the walking speed](docs/images/glasses-walk.jpg)
 
 - **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike, walking or transit, then press **Go**. The glasses start at the same moment.
 - **Home and Office:** the first tap asks for the address. The pencil changes it later; so does press and hold, or Settings. Saving closes the sheet and shows the address that was found.
@@ -40,6 +40,8 @@ The middle stays empty, so the road is clear.
 ### Public transport (Greater Sydney and NSW)
 
 Trains, metro, buses, light rail and ferries, with data from Transport for NSW (TfNSW).
+
+![The glasses during a train ride: the line, the stops left and where to get off](docs/images/glasses-transit.jpg)
 
 - **Plan:** choose **Transit** on the phone. It lists up to 4 journeys leaving now, with lines, platforms, stops and times, and suggests the one that arrives first. A saved place started from the glasses takes that one.
 - **On the glasses:** walking directions to the stop, then the line and the minutes left, then the stops left and where to get off, then the next ride. `Next stop` means get off there.

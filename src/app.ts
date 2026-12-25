@@ -1,4 +1,5 @@
 import {
+	DeviceConnectType,
 	waitForEvenAppBridge,
 	type AppLocation,
 	type EvenAppBridge,
@@ -7,7 +8,8 @@ import {
 import { parseConfig, type AppConfig } from './config'
 import { arrivalTime, clipLine, formatClock } from './format'
 import { hudModel, type HudModel } from './glasses/hud'
-import { gestureOf } from './glasses/input'
+import { ExitCheck, pageState } from './glasses/exit-check'
+import { gestureOf, isExit } from './glasses/input'
 import { buildMenu, type MenuEntry } from './glasses/menu'
 import { GlassesScreen } from './glasses/screen'
 import {
@@ -16,6 +18,12 @@ import {
 	roadText,
 	type CruiseState
 } from './glasses/status-text'
+import {
+	nextReadout,
+	tripLine,
+	type Readout,
+	type TripLeft
+} from './glasses/trip-line'
 import { NO_TURN, turnModel, type TurnModel } from './glasses/turn'
 import { UNKNOWN_LIMIT, type SpeedLimit } from './limit/maxspeed'
 import { SpeedLimitService } from './limit/service'
@@ -30,6 +38,7 @@ import {
 } from './location/source'
 import { MapPanel } from './map/map-panel'
 import { predictPose, type Pose } from './map/predict'
+import { TurnApproach, closeFollowing } from './nav/approach'
 import type { Destination, Route } from './nav/directions'
 import { addStop, movePoint, removePoint } from './nav/itinerary'
 import { Navigator } from './nav/navigator'
@@ -50,7 +59,12 @@ import { phoneView } from './phone/view'
 import { DEMO_RELAY, demoFetch, startFakeTransit } from './transit/demo'
 import type { TravelMode } from './transit/mode'
 import { TransitPlanner } from './transit/planner'
-import { transitMessage, transitPanel, transitStateText } from './transit/text'
+import {
+	journeyLeft,
+	transitMessage,
+	transitPanel,
+	transitStateText
+} from './transit/text'
 import { TransitTrip } from './transit/trip'
 import {
 	createLastPositionSaver,
@@ -96,6 +110,7 @@ class AtlasApp {
 	private units: Units
 	private places: Place[]
 	private showDebug = false
+	private readout: Readout = 'arrival'
 	private lastFix: Fix | null = null
 	private lastFixAt = 0
 	private motion: Motion = { speed: 0, heading: null }
@@ -111,6 +126,15 @@ class AtlasApp {
 	private readonly token: string | undefined
 	private readonly lastPosition: LastPosition | null
 	private readonly motionTracker = new MotionTracker()
+	private readonly exitCheck = new ExitCheck(
+		() =>
+			pageState(
+				() => this.screen.isOpen(),
+				() => this.glassesConnected()
+			),
+		() => void this.shutDown()
+	)
+	private readonly turnApproach = new TurnApproach()
 	private readonly drivingDetector = new DrivingDetector()
 	private readonly limits: SpeedLimitService
 	private readonly navigator: Navigator
@@ -208,6 +232,7 @@ class AtlasApp {
 		this.ticker = setInterval(() => {
 			void this.transit.tick()
 			void this.render()
+			void this.exitCheck.tick()
 		}, RENDER_INTERVAL_MS)
 		this.mapTicker = setInterval(() => this.updateMap(), MAP_INTERVAL_MS)
 		void this.render()
@@ -409,30 +434,32 @@ class AtlasApp {
 
 	private hudModel(): HudModel {
 		if (!this.lastFix) return hudModel(null, UNKNOWN_LIMIT, this.units)
-		if (this.transit.active) {
-			const { state, journey } = this.transit
-			const arrival =
-				state === 'running' && journey
-					? formatClock(new Date(journey.arrive))
-					: ''
-			return hudModel(
-				this.motion.speed,
-				this.currentLimit(),
-				this.units,
-				arrival
-			)
-		}
-		const { state, progress } = this.navigator
-		const arrival =
-			state === 'navigating' && progress
-				? arrivalTime(progress.remainingSeconds)
-				: ''
+		const left = this.tripLeft()
 		return hudModel(
 			this.motion.speed,
 			this.currentLimit(),
 			this.units,
-			arrival
+			left ? tripLine(this.readout, left, this.units) : ''
 		)
+	}
+
+	private tripLeft(): TripLeft | null {
+		if (this.transit.active) {
+			const { state, status, journey } = this.transit
+			if (state !== 'running' || !status || !journey) return null
+			return {
+				arrival: formatClock(new Date(journey.arrive)),
+				seconds: journeyLeft(journey, status, Date.now()).seconds,
+				metres: null
+			}
+		}
+		const { state, progress } = this.navigator
+		if (state !== 'navigating' || !progress) return null
+		return {
+			arrival: arrivalTime(progress.remainingSeconds),
+			seconds: progress.remainingSeconds,
+			metres: progress.remaining
+		}
 	}
 
 	private turnModel(): TurnModel {
@@ -452,13 +479,18 @@ class AtlasApp {
 			: NO_TURN
 	}
 
-	private turnOf({ state, progress, points }: Navigator): TurnModel {
+	private turnOf({ state, progress, points, profile }: Navigator): TurnModel {
 		if (state === 'idle')
 			return { ...NO_TURN, street: this.limits.snapshot.road ?? '' }
 		if (state !== 'navigating' || !progress) return NO_TURN
-		const { next, toNext } = progress
+		const { next, afterNext, toNext } = progress
+		const { speed } = this.motion
 		const street = next?.type === 'arrive' ? points[0]?.name : next?.name
-		return turnModel(next, toNext, this.units, street)
+		return turnModel(next, toNext, this.units, street, {
+			speed,
+			near: this.turnApproach.isNear(next, toNext, speed),
+			following: closeFollowing(next, afterNext, profile)
+		})
 	}
 
 	private currentNotice(): string {
@@ -741,13 +773,14 @@ class AtlasApp {
 	}
 
 	private onGlassesEvent(event: EvenHubEvent): void {
+		if (isExit(event)) return void this.shutDown()
 		if (event.menuItemClickEvent)
 			return this.onMenuItem(event.menuItemClickEvent.itemID)
 		switch (gestureOf(event)) {
 			case 'tap':
-				return void this.toggleUnits()
+				return this.switchReadout()
 			case 'double-tap':
-				return void this.exit()
+				return this.askToExit()
 			case 'long-press':
 				this.showDebug = !this.showDebug
 				return void this.render()
@@ -778,18 +811,34 @@ class AtlasApp {
 		}
 	}
 
+	private switchReadout(): void {
+		const left = this.tripLeft()
+		if (!left) return
+		this.readout = nextReadout(this.readout, left)
+		void this.render()
+	}
+
 	private async toggleUnits(): Promise<void> {
 		this.units = otherUnits(this.units)
 		await saveUnits(this.bridge, this.units)
 		void this.render()
 	}
 
-	private async exit(): Promise<void> {
+	private askToExit(): void {
+		this.exitCheck.request()
+		void this.bridge.shutDownPageContainer(1)
+	}
+
+	private async glassesConnected(): Promise<boolean> {
+		const device = await this.bridge.getDeviceInfo()
+		return device?.status.connectType === DeviceConnectType.Connected
+	}
+
+	private async shutDown(): Promise<void> {
 		this.exiting = true
 		clearInterval(this.ticker)
 		clearInterval(this.mapTicker)
 		await this.location.stop()
-		await this.bridge.shutDownPageContainer(1)
 	}
 }
 

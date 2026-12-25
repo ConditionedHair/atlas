@@ -49,7 +49,7 @@ describe('glasses menu', () => {
 				chosen: 0,
 				stopsLeft: 2
 			}).map((entry) => entry.label)
-		).toEqual(['End route', 'Skip stop', 'Save this spot'])
+		).toEqual(['Save this spot', 'Skip stop', 'End route'])
 	})
 	it('has steps and at most 3 other journeys on a transit trip', () => {
 		const transit = {
@@ -68,17 +68,16 @@ describe('glasses menu', () => {
 			transit
 		})
 		expect(menu.map((entry) => entry.action.type)).toEqual([
-			'end',
 			'next-step',
 			'previous-step',
 			'new-options',
 			'journey',
 			'journey',
 			'journey',
-			'save'
+			'save',
+			'end'
 		])
-		expect(menu.slice(0, 4).map((entry) => entry.label)).toEqual([
-			'End route',
+		expect(menu.slice(0, 3).map((entry) => entry.label)).toEqual([
 			'Next step',
 			'Previous step',
 			'New options'
@@ -104,10 +103,10 @@ describe('glasses menu', () => {
 			stopsLeft: 0
 		})
 		expect(menu.map((entry) => entry.label)).toEqual([
-			'End route',
 			'10 min via B',
-			'Save this spot'
+			'Save this spot',
+			'End route'
 		])
-		expect(menu[1].action).toEqual({ type: 'route', index: 1 })
+		expect(menu[0].action).toEqual({ type: 'route', index: 1 })
 	})
 })

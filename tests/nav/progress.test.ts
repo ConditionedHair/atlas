@@ -25,6 +25,26 @@ describe('RouteTracker', () => {
 		t.update(at(700, 1000), 12, 90)
 		expect(t.update(at(985, 1000), 12, 90).arrived).toBe(true)
 	})
+	it('knows the step after the next one', () => {
+		const t = new RouteTracker(route())
+		expect(t.update(at(0, 700), 12, 0).afterNext?.type).toBe('arrive')
+		expect(t.update(at(50, 1000), 12, 90).afterNext).toBeNull()
+	})
+	it('looks past steps that need no action', () => {
+		const turn = { name: '', instruction: '', type: 'turn' }
+		const steps = [
+			{ ...turn, modifier: 'left', at: 1000 },
+			{ ...turn, type: 'new name', modifier: 'straight', at: 1050 },
+			{ ...turn, modifier: 'right', at: 1100 }
+		]
+		const p = new RouteTracker({ ...route(), steps }).update(
+			at(0, 700),
+			12,
+			0
+		)
+		expect(p.next?.modifier).toBe('left')
+		expect(p.afterNext?.modifier).toBe('right')
+	})
 	it('needs three bad fixes to be off route, and recovers', () => {
 		const t = new RouteTracker(route())
 		t.update(at(0, 500), 12, 0)

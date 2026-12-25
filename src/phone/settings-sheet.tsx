@@ -110,7 +110,8 @@ export function SettingsSheet({
 			<AddPlaceForm addPlace={actions.addPlace} onToast={onToast} />
 			<h3>On the glasses</h3>
 			<p class="note">
-				Tap switches units. Double-tap exits. Long-press shows the
+				Tap during a trip switches between arrival time, time left and
+				distance left. Double-tap asks to exit. Long-press shows the
 				status line below. The menu starts and ends trips.
 			</p>
 			<p class="note">{view.debug}</p>

@@ -197,10 +197,10 @@ export function drawHud(canvas: HTMLCanvasElement, model: HudModel): void {
 	ctx.fillRect(0, 0, HUD_WIDTH, HUD_HEIGHT)
 	drawSpeed(ctx, model)
 	drawLimitSign(ctx, model)
-	if (!model.arrival) return
+	if (!model.tripLine) return
 	ctx.fillStyle = '#fff'
 	ctx.font = boldFont(18)
 	ctx.textAlign = 'right'
 	ctx.textBaseline = 'middle'
-	ctx.fillText(`ETA ${model.arrival}`, HUD_WIDTH - 2, 11)
+	ctx.fillText(model.tripLine, HUD_WIDTH - 2, 11)
 }

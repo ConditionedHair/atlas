@@ -8,7 +8,7 @@ describe('hudModel', () => {
 			unit: 'mph',
 			limit: '--',
 			over: false,
-			arrival: ''
+			tripLine: ''
 		})
 	})
 	it('converts the limit to the display units and flags over-limit', () => {
@@ -22,7 +22,7 @@ describe('hudModel', () => {
 			unit: 'mph',
 			limit: '30',
 			over: true,
-			arrival: ''
+			tripLine: ''
 		})
 	})
 	it('allows a small tolerance', () => {

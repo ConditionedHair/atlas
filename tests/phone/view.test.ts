@@ -54,6 +54,7 @@ describe('phoneView', () => {
 			chosen: 0
 		})
 		const turn = {
+			...NO_TURN,
 			arrow: { kind: 'turn' as const, angle: 90 },
 			distance: '500 m',
 			street: 'Second Ave'

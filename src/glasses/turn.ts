@@ -1,5 +1,6 @@
 import { formatDistance } from '../format'
 import { toRadians } from '../location/geo'
+import { isNow } from '../nav/approach'
 import type { Step } from '../nav/directions'
 import type { RideMode } from '../transit/journey'
 import { VEHICLE_PATHS, VEHICLE_SIZE } from '../transit/vehicles'
@@ -21,6 +22,8 @@ export interface TurnModel {
 	arrow: Arrow
 	distance: string
 	street: string
+	near: boolean
+	then: Arrow
 	headline?: string
 	vehicle?: RideMode
 }
@@ -47,21 +50,33 @@ export function arrowFor(step: Step | null): Arrow {
 export const NO_TURN: TurnModel = {
 	arrow: { kind: 'none' },
 	distance: '',
-	street: ''
+	street: '',
+	near: false,
+	then: { kind: 'none' }
 }
-const NOW_METRES = 15
+
+export interface Approach {
+	speed: number
+	near: boolean
+	following: Step | null
+}
+
+const FAR_AWAY: Approach = { speed: 0, near: false, following: null }
 
 export function turnModel(
 	next: Step | null,
 	toNext: number,
 	units: Units,
-	street = ''
+	street = '',
+	{ speed, near, following }: Approach = FAR_AWAY
 ): TurnModel {
 	if (!next) return NO_TURN
 	return {
 		arrow: arrowFor(next),
-		distance: toNext < NOW_METRES ? 'now' : formatDistance(toNext, units),
-		street
+		distance: isNow(toNext, speed) ? 'now' : formatDistance(toNext, units),
+		street,
+		near,
+		then: arrowFor(following)
 	}
 }
 
@@ -150,8 +165,85 @@ function drawArrow(ctx: CanvasRenderingContext2D, arrow: Arrow): void {
 const RIGHT = TURN_WIDTH - 2
 const DIGIT_HEIGHT = 28
 const DISTANCE_TOP = 8
-const ARROW_SCALE = 0.72
 const ARROW_SIZE = 64
+const FAR_SCALE = 0.72
+const NEAR_SCALE = 0.85
+const TILE = { top: 4, size: 64, radius: 10 }
+const THEN = { width: 32, scale: 0.4, textY: 7, arrowTop: 15 }
+const COLUMN_GAP = 6
+
+export interface TurnColumns {
+	arrowLeft: number
+	arrowSize: number
+	thenLeft: number
+	streetRoom: number
+}
+
+export function turnColumns(
+	distanceLeft: number,
+	near: boolean,
+	hasThen: boolean
+): TurnColumns {
+	const thenLeft = distanceLeft - COLUMN_GAP - THEN.width
+	if (near)
+		return {
+			arrowLeft: 0,
+			arrowSize: TILE.size,
+			thenLeft,
+			streetRoom: RIGHT - TILE.size - COLUMN_GAP
+		}
+	const arrowSize = ARROW_SIZE * FAR_SCALE
+	return {
+		arrowLeft: (hasThen ? thenLeft : distanceLeft) - COLUMN_GAP - arrowSize,
+		arrowSize,
+		thenLeft,
+		streetRoom: RIGHT
+	}
+}
+
+function drawScaledArrow(
+	ctx: CanvasRenderingContext2D,
+	arrow: Arrow,
+	left: number,
+	top: number,
+	scale: number
+): void {
+	ctx.save()
+	ctx.translate(left, top)
+	ctx.scale(scale, scale)
+	ctx.lineWidth = 6
+	ctx.lineJoin = 'round'
+	drawArrow(ctx, arrow)
+	ctx.restore()
+}
+
+function drawTile(ctx: CanvasRenderingContext2D, arrow: Arrow): void {
+	const inset = (TILE.size - ARROW_SIZE * NEAR_SCALE) / 2
+	ctx.save()
+	ctx.beginPath()
+	ctx.roundRect(0, TILE.top, TILE.size, TILE.size, TILE.radius)
+	ctx.fill()
+	ctx.fillStyle = '#000'
+	ctx.strokeStyle = '#000'
+	drawScaledArrow(ctx, arrow, inset, TILE.top + inset, NEAR_SCALE)
+	ctx.restore()
+}
+
+function drawThen(
+	ctx: CanvasRenderingContext2D,
+	arrow: Arrow,
+	left: number
+): void {
+	ctx.save()
+	ctx.fillStyle = '#999'
+	ctx.font = boldFont(12)
+	ctx.textAlign = 'center'
+	ctx.textBaseline = 'middle'
+	ctx.fillText('then', left + THEN.width / 2, THEN.textY)
+	ctx.restore()
+	const inset = (THEN.width - ARROW_SIZE * THEN.scale) / 2
+	drawScaledArrow(ctx, arrow, left + inset, THEN.arrowTop, THEN.scale)
+}
 
 function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
 	const [value, unit = ''] = distance.split(' ')
@@ -238,22 +330,25 @@ export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
 	ctx.fillRect(0, 0, TURN_WIDTH, TURN_HEIGHT)
 	ctx.fillStyle = '#fff'
 	ctx.strokeStyle = '#fff'
+	let streetRoom = RIGHT
 	if (model.distance) {
-		const left = drawDistance(ctx, model.distance)
-		ctx.save()
-		ctx.translate(left - 6 - ARROW_SIZE * ARROW_SCALE, 2)
-		ctx.scale(ARROW_SCALE, ARROW_SCALE)
-		ctx.lineWidth = 6
-		ctx.lineJoin = 'round'
-		drawArrow(ctx, model.arrow)
-		ctx.restore()
+		const hasThen = model.then.kind !== 'none'
+		const columns = turnColumns(
+			drawDistance(ctx, model.distance),
+			model.near,
+			hasThen
+		)
+		streetRoom = columns.streetRoom
+		if (model.near) drawTile(ctx, model.arrow)
+		else drawScaledArrow(ctx, model.arrow, columns.arrowLeft, 2, FAR_SCALE)
+		if (hasThen) drawThen(ctx, model.then, columns.thenLeft)
 	}
 	if (model.headline) drawHeadline(ctx, model.headline, model.vehicle)
 	ctx.font = boldFont(18)
 	ctx.textAlign = 'right'
 	ctx.textBaseline = 'middle'
 	ctx.fillText(
-		fitText(ctx, model.street),
+		fitText(ctx, model.street, streetRoom),
 		RIGHT,
 		model.distance || model.headline ? 58 : 14
 	)

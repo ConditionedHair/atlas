@@ -28,8 +28,8 @@ export interface MapFrame {
 // that and only the route is white. Real glasses may need other values.
 const ROAD_STYLES: Record<RoadKind, { width: number; colour: string }> = {
   path: { width: 1, colour: '#444' },
-  minor: { width: 1.5, colour: '#555' },
-  main: { width: 2, colour: '#777' },
+  minor: { width: 2, colour: '#777' },
+  main: { width: 2.5, colour: '#888' },
   highway: { width: 3, colour: '#888' },
 }
 const ROUTE_WIDTH = 5

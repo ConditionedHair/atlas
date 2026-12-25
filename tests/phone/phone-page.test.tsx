@@ -383,7 +383,7 @@ it('says so when there is no map', async () => {
 describe('public transport', () => {
   const plan = { mode: 'plan' as const, points: [cafe], plan: { state: 'ready' as const, error: '' } }
   const option = { times: '10:42 → 11:15', duration: '33 min', summary: 'walk 5 · T1 · walk 3', status: 'live' }
-  const part = { title: 'T1 to Penrith', detail: 'Central Station, Platform 18 → Parramatta Station, 8 stops', times: '10:47 → 11:12' }
+  const part = { mode: 'train' as const, title: 'T1 to Penrith', detail: 'Central Station, Platform 18 → Parramatta Station, 8 stops', times: '10:47 → 11:12' }
   const transit = { options: [option, { ...option, times: '10:47 → 11:24', status: 'sched' }], parts: [part], ridesLeft: 1, running: false }
 
   it('can be chosen for one destination, but not with stops', async () => {
@@ -406,6 +406,14 @@ describe('public transport', () => {
     expect(actions.chooseRoute).toHaveBeenCalledWith(1)
     await click('Go')
     expect(actions.startTrip).toHaveBeenCalled()
+  })
+  it('starts each step with an icon, named for screen readers unless the title says it', async () => {
+    const walk = { mode: 'walk' as const, title: 'Walk 3 min', detail: 'to Home', times: '' }
+    await show({ ...plan, profile: 'transit', transit: { ...transit, parts: [part, walk] } })
+    const badges = [...root.querySelectorAll('.journey-parts .mode-badge')]
+    expect(badges.map(badge => badge.querySelectorAll('svg path').length)).toEqual([1, 1])
+    expect(badges.map(badge => badge.getAttribute('aria-label'))).toEqual(['Train', null])
+    expect(badges[1].getAttribute('aria-hidden')).toBe('true')
   })
   it('steps through a running trip and asks for other journeys', async () => {
     await show({ mode: 'trip', points: [cafe], profile: 'transit', transit: { ...transit, options: [], running: true } })

@@ -3,7 +3,7 @@
 import { clipLine, formatClock, formatDuration } from '../format'
 import type { TransitTrip } from './trip'
 import type { TransitStatus } from './follower'
-import { best, isRide, journeySummary, type Journey, type Leg, type RideLeg, type ServiceTime, type TransitStop } from './journey'
+import { best, isRide, journeySummary, type Journey, type Leg, type RideLeg, type RideMode, type ServiceTime, type TransitStop } from './journey'
 import { isLive } from './refresh'
 
 const clock = (ms: number): string => formatClock(new Date(ms))
@@ -86,7 +86,14 @@ export const optionLabel = ({ legs, arrive }: Journey): string =>
 
 // ── phone ────────────────────────────────────────────────────────────
 
+export type PartMode = RideMode | 'walk'
+
+export const MODE_NAMES: Record<RideMode, string> = {
+  train: 'Train', metro: 'Metro', 'light-rail': 'Light rail', bus: 'Bus', coach: 'Coach', ferry: 'Ferry',
+}
+
 export interface JourneyPart {
+  mode: PartMode
   title: string
   detail: string
   times: string
@@ -118,11 +125,12 @@ export function journeyParts(journey: Journey, now: number, fromLeg = 0): Journe
   return journey.legs.slice(fromLeg).map((leg: Leg): JourneyPart => {
     if (!isRide(leg)) {
       const title = leg.inStation ? 'Change' : `Walk ${formatDuration(leg.seconds)}`
-      return { title, detail: leg.inStation ? placeText(leg.to) : `to ${leg.to.name}`, times: '' }
+      return { mode: 'walk', title, detail: leg.inStation ? placeText(leg.to) : `to ${leg.to.name}`, times: '' }
     }
     const [from, to] = [leg.stops[0], leg.stops.at(-1)!]
     const stops = leg.stops.length - 1
     return {
+      mode: leg.mode,
       title: `${leg.line} to ${leg.headsign}${leg.cancelled ? ' (cancelled)' : ''}`,
       detail: `${[from.name, from.platform].filter(Boolean).join(', ')} → ${to.name}, ${stops} ${stops === 1 ? 'stop' : 'stops'}`,
       times: `${timeText(from.depart!, leg, now)} → ${clock(best(to.arrive!))}`,

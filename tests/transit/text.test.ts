@@ -76,4 +76,8 @@ describe('what the phone lists', () => {
     expect(journeyParts(onTrain, NOW, 1)[0].detail).toBe('Central Station, Platform 18 → Parramatta Station, 8 stops')
     expect(journeyParts(changing, NOW)[2]).toMatchObject({ title: 'Change' })
   })
+  it('says how each part is travelled', () => {
+    expect(journeyParts(onTrain, NOW).map(part => part.mode)).toEqual(['walk', 'train', 'walk'])
+    expect(journeyParts(changing, NOW).slice(1, 4).map(part => part.mode)).toEqual(['train', 'walk', 'light-rail'])
+  })
 })

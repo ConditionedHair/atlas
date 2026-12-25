@@ -5,6 +5,7 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import { angleDiff, haversine, type LatLon } from '../location/geo'
 import { glide, type MapPose } from './glide'
 import { isRide, type Journey } from '../transit/journey'
+import { boardingMarker } from './boarding-marker'
 import { createLensLayer } from './lens'
 import type { MapModel } from './types'
 
@@ -14,6 +15,8 @@ const OTHER_ROUTE_COLOR = '#8e8e93'
 /** space for the banner and the speed */
 const TOP_INSET = 150
 const EDGE = 48
+/** from the left end of a boarding marker to the middle of its icon, which lies on the stop */
+const BOARDING_ICON_MIDDLE = 14
 const APPROACH_MS = 700
 /** From further away the camera jumps instead of racing across the map. */
 const MAX_SWING_METRES = 20_000
@@ -45,6 +48,7 @@ export class MapView {
   private readonly map: MapboxMap
   private readonly puck: Marker
   private pins: Marker[] = []
+  private boardings: Marker[] = []
   private loaded = false
   private drawnRoutes: MapModel['routes'] | null = null
   private drawnJourneys: MapModel['journeys'] = []
@@ -182,6 +186,14 @@ export class MapView {
     setLines('others', lines(routes.filter(isOther), journeys.filter(isOther)))
     setLines('route', lines(routes.filter(isChosen), journeys.filter(isChosen)))
     setLines('walks', journeys.filter(isChosen).flatMap(trip => legLines(trip, 'walk')))
+    this.drawBoardings(journeys[chosen])
+  }
+
+  private drawBoardings(journey: Journey | undefined): void {
+    for (const marker of this.boardings) marker.remove()
+    this.boardings = (journey?.legs ?? []).filter(isRide).map(ride =>
+      new mapboxgl.Marker({ element: boardingMarker(ride), anchor: 'left', offset: [-BOARDING_ICON_MIDDLE, 0] })
+        .setLngLat(lngLat(ride.stops[0])).addTo(this.map))
   }
 
   private drawPoints(points: MapModel['points']): void {

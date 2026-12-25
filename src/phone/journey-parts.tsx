@@ -1,6 +1,7 @@
 // Public transport pieces shared by the plan and the running trip.
 
-import type { JourneyOption, JourneyPart } from '../transit/text'
+import { MODE_NAMES, type JourneyOption, type JourneyPart, type PartMode } from '../transit/text'
+import { Icon } from './icons'
 
 interface JourneyListProps {
   options: JourneyOption[]
@@ -24,12 +25,19 @@ export function JourneyList({ options, chosen, onChoose }: JourneyListProps) {
   )
 }
 
+/** A walk needs no name: its title already says it. */
+function ModeBadge({ mode }: { mode: PartMode }) {
+  const label = mode === 'walk' ? { 'aria-hidden': true } as const : { role: 'img', 'aria-label': MODE_NAMES[mode] } as const
+  return <span class="mode-badge" {...label}><Icon name={mode} /></span>
+}
+
 export function JourneyParts({ parts }: { parts: JourneyPart[] }) {
   if (!parts.length) return null
   return (
     <ol class="journey-parts" aria-label="Steps">
       {parts.map((part, index) => (
-        <li key={index}>
+        <li key={index} class={`mode-${part.mode}`}>
+          <ModeBadge mode={part.mode} />
           <strong>{part.title}</strong>
           <span>{part.detail}</span>
           {part.times && <span>{part.times}</span>}

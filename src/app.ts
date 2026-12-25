@@ -1,7 +1,8 @@
 // Atlas: speed + limit HUD, turn-by-turn navigation and a map, on the glasses and the phone.
 //
 // Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
-// context menu = start a saved trip, end it, skip a stop, or switch route.
+// context menu = start a saved trip, end it, skip a stop, switch route, or step
+// through a public transport trip.
 // URL flags for testing are described in config.ts.
 
 import { waitForEvenAppBridge, type AppLocation, type EvenAppBridge, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
@@ -22,7 +23,7 @@ import { MotionTracker, toFix, type Fix, type Motion } from './location/motion'
 import { FakeLocationSource, PhoneLocationSource, type LocationSource } from './location/source'
 import { MapPanel } from './map/map-panel'
 import { predictPose, type Pose } from './map/predict'
-import type { Destination, Profile } from './nav/directions'
+import type { Destination, Route } from './nav/directions'
 import { addStop, movePoint, removePoint } from './nav/itinerary'
 import { Navigator } from './nav/navigator'
 import { ROLE_NAMES, makePlace, placeFor, resolvePlace, search, withRole, type Place, type PlaceRole } from './nav/places'
@@ -30,6 +31,11 @@ import { TripPlanner } from './nav/planner'
 import { renderPhonePage } from './phone/phone-page'
 import type { PhoneActions } from './phone/types'
 import { phoneView } from './phone/view'
+import { DEMO_RELAY, demoFetch, startFakeTransit } from './transit/demo'
+import type { TravelMode } from './transit/mode'
+import { TransitPlanner } from './transit/planner'
+import { transitMessage, transitPanel, transitStateText } from './transit/text'
+import { TransitTrip } from './transit/trip'
 import {
   createLastPositionSaver, loadLastPosition, loadPlaces, loadProfile, loadUnits, savePlaces, saveProfile, saveUnits,
   type LastPosition,
@@ -48,7 +54,7 @@ const LOCATION_REFUSED_MS = 60_000
 interface SavedState {
   units: Units
   places: Place[]
-  profile: Profile
+  profile: TravelMode
   lastPosition: LastPosition | null
 }
 
@@ -92,6 +98,10 @@ class AtlasApp {
   private readonly map: MapPanel
   /** the trip being previewed on the phone */
   private readonly planner: TripPlanner
+  /** car, bike and walking trips use the navigator, public transport these two */
+  private travelMode: TravelMode
+  private readonly transit: TransitTrip
+  private readonly transitPlanner: TransitPlanner
   private readonly screen: GlassesScreen
   private readonly phoneActions: PhoneActions
   private readonly location: LocationSource
@@ -110,12 +120,18 @@ class AtlasApp {
     this.saveLastPosition = createLastPositionSaver(bridge)
     this.limits = new SpeedLimitService(config.forcedLimit ? undefined : this.token)
     this.navigator = new Navigator(this.token, () => void this.render())
-    this.navigator.profile = saved.profile
+    this.travelMode = config.fakeMode === 'transit' ? 'transit' : saved.profile
+    if (this.travelMode !== 'transit') this.navigator.profile = this.travelMode
     this.map = new MapPanel(this.token, () => this.updateMap())
     this.screen = new GlassesScreen(bridge, config.mapIntervalMs ?? undefined)
     this.navigator.onStop = (name, number, total) => this.tell(`Stop ${number} of ${total}\n${clipLine(name)}`, STOP_NOTICE_MS)
     this.navigator.onEditRejected = () => this.tell('No route that way.\nStops not changed.')
     this.planner = new TripPlanner(this.token, () => this.renderPhone())
+    const demo = config.fakeMode === 'transit'
+    const relay = demo ? DEMO_RELAY : config.relay
+    const fetchFn = demo ? demoFetch() : undefined
+    this.transit = new TransitTrip(relay, this.token, () => void this.render(), fetchFn)
+    this.transitPlanner = new TransitPlanner(relay, () => this.renderPhone(), fetchFn)
     this.location = this.createLocationSource()
     this.phoneActions = {
       toggleUnits: () => void this.toggleUnits(),
@@ -123,11 +139,14 @@ class AtlasApp {
       search: query => search(query, this.near(), this.token),
       resolve: place => resolvePlace(place, this.near(), this.token),
       plan: destination => this.setPlan([destination]),
-      retryPlan: () => this.setPlan(this.planner.points),
-      cancelPlan: () => this.planner.clear(),
-      chooseRoute: index => (this.navigator.active ? this.navigator.choose(index) : this.planner.choose(index)),
+      retryPlan: () => this.setPlan(this.plannedPoints),
+      cancelPlan: () => this.clearPlan(),
+      chooseRoute: index => this.chooseRoute(index),
       startTrip: () => this.startPlannedTrip(),
       endTrip: () => this.endTrip(),
+      nextStep: () => this.transit.next(),
+      previousStep: () => this.transit.previous(),
+      newOptions: () => void this.askForOptions(),
       addStop: stop => this.editPoints(points => addStop(points, stop)),
       movePoint: (point, by) => this.editPoints(points => movePoint(points, point, by)),
       removePoint: point => this.editPoints(points => removePoint(points, point)),
@@ -142,7 +161,10 @@ class AtlasApp {
     await this.screen.create(this.menu(), { message: this.messageText(), debug: '' })
     this.ready = true
     // Keeps fix age and staleness current even if fixes stop arriving.
-    this.ticker = setInterval(() => void this.render(), RENDER_INTERVAL_MS)
+    this.ticker = setInterval(() => {
+      void this.transit.tick()
+      void this.render()
+    }, RENDER_INTERVAL_MS)
     this.mapTicker = setInterval(() => this.updateMap(), MAP_INTERVAL_MS)
     void this.render()
 
@@ -157,6 +179,7 @@ class AtlasApp {
     const { fakeMode, detour, fakeStart } = this.config
     const onLocation = (location: AppLocation) => this.onLocation(location)
     if (fakeMode === null) return new PhoneLocationSource(this.bridge, onLocation)
+    if (fakeMode === 'transit') return new FakeLocationSource(() => startFakeTransit(() => this.transit.journey, onLocation))
     return new FakeLocationSource(() =>
       fakeMode === 'route'
         ? startFakeRoute(() => this.navigator.route, detour, onLocation, fakeStart ?? undefined)
@@ -172,11 +195,13 @@ class AtlasApp {
     this.lastFixAt = Date.now()
     const { speed, heading } = this.motion
     const driving = this.drivingDetector.update(speed, this.lastFixAt)
-    this.heading = driving && heading !== null ? this.map.roadHeading(fix, heading) : heading
+    // On rails or water the nearest road says nothing.
+    this.heading = driving && heading !== null && !this.transit.riding ? this.map.roadHeading(fix, heading) : heading
     this.saveLastPosition(fix)
     void this.navigator.onFix(fix, this.motion)
-    if (this.planner.state === 'waiting') this.setPlan(this.planner.points)
-    if (!this.isOnDrivingRoute()) void this.limits.onFix(fix).then(() => this.render())
+    void this.transit.onFix(fix, this.motion)
+    if (this.planner.state === 'waiting' || this.transitPlanner.state === 'waiting') this.setPlan(this.plannedPoints)
+    if (!this.isOnDrivingRoute() && !this.transit.riding) void this.limits.onFix(fix).then(() => this.render())
     void this.render()
   }
 
@@ -209,22 +234,35 @@ class AtlasApp {
   private updateMap(): void {
     const pose = this.currentPose()
     if (!this.ready || this.exiting || !pose) return
-    void this.screen.updateMap(this.map.frame({ ...pose, speed: this.motion.speed, route: this.navigator.route }))
+    void this.screen.updateMap(this.map.frame({ ...pose, speed: this.motion.speed, route: this.guide().route }))
+  }
+
+  /** The line being followed: a route, or the path of a ride. `active`: we are on our way along it. */
+  private guide(): { route: Route | null; along: number; offset: number; active: boolean; vehicle: boolean } {
+    const { ridePath } = this.transit
+    if (this.transit.riding && ridePath) {
+      return { ...ridePath, active: this.transit.status?.phase === 'ride', vehicle: true }
+    }
+    const { route, progress, state, profile } = this.transit.active ? this.transit.walk : this.navigator
+    return {
+      route, along: progress?.along ?? 0, offset: progress?.offset ?? Infinity,
+      active: state === 'navigating', vehicle: profile !== 'walking',
+    }
   }
 
   /** Where we are right now, worked out from the last fix. */
   private currentPose(): Pose | null {
     if (!this.lastFix) return null
-    const { route, progress, state, profile } = this.navigator
+    const { route, along, offset, active, vehicle } = this.guide()
     return predictPose(
       {
         position: this.lastFix,
         speed: this.motion.speed,
         heading: this.heading,
-        route: state === 'navigating' ? route : null,
-        along: progress?.along ?? 0,
-        offset: progress?.offset ?? Infinity,
-        alignToRoad: profile !== 'walking',
+        route: active ? route : null,
+        along,
+        offset,
+        alignToRoad: vehicle,
       },
       Date.now() - this.lastFixAt,
     )
@@ -244,6 +282,9 @@ class AtlasApp {
       pose: () => this.currentPose(),
       navigator: this.navigator,
       planner: this.planner,
+      travelMode: this.travelMode,
+      transit: this.transit,
+      transitPlanner: this.transitPlanner,
       token: this.token,
     })
     renderPhonePage(this.root, view, this.phoneActions)
@@ -256,19 +297,36 @@ class AtlasApp {
   }
 
   private menu(): MenuEntry[] {
+    if (this.transit.active) {
+      const transit = this.transit.state === 'running' ? { options: this.transit.options } : undefined
+      return buildMenu({ active: true, places: this.places, routes: [], chosen: 0, stopsLeft: 0, transit })
+    }
     const { active, routes, chosen, stops } = this.navigator
     return buildMenu({ active, places: this.places, routes, chosen, stopsLeft: stops.length })
   }
 
   private hudModel(): HudModel {
     if (!this.lastFix) return hudModel(null, UNKNOWN_LIMIT, this.units)
+    if (this.transit.active) {
+      const { state, journey } = this.transit
+      const arrival = state === 'running' && journey ? formatClock(new Date(journey.arrive)) : ''
+      return hudModel(this.motion.speed, this.currentLimit(), this.units, arrival)
+    }
     const { state, progress } = this.navigator
     const arrival = state === 'navigating' && progress ? arrivalTime(progress.remainingSeconds) : ''
     return hudModel(this.motion.speed, this.currentLimit(), this.units, arrival)
   }
 
   private turnModel(): TurnModel {
-    const { state, progress, points } = this.navigator
+    if (!this.transit.active) return this.turnOf(this.navigator)
+    const { state, status, journey, walk } = this.transit
+    if (state !== 'running' || !status || !journey) return NO_TURN
+    if (status.phase === 'walk' && walk.state === 'navigating') return this.turnOf(walk)
+    const panel = transitPanel(status, journey, Date.now())
+    return panel ? { ...NO_TURN, headline: panel.headline, street: panel.detail } : NO_TURN
+  }
+
+  private turnOf({ state, progress, points }: Navigator): TurnModel {
     if (state === 'idle') return { ...NO_TURN, street: this.limits.snapshot.road ?? '' }
     if (state !== 'navigating' || !progress) return NO_TURN
     const { next, toNext } = progress
@@ -284,14 +342,22 @@ class AtlasApp {
     return { hasFix: this.lastFix !== null, heading: this.motion.heading, road: this.limits.snapshot.road }
   }
 
+  /** A transit trip in words, or '' without one. A space keeps the box empty. */
+  private transitText(): string {
+    const { active, state, status, journey } = this.transit
+    if (!active) return ''
+    if (state !== 'running' || !status || !journey) return transitStateText(this.transit)
+    return transitMessage(status, journey, Date.now()) || ' '
+  }
+
   /** for the glasses */
   private messageText(): string {
-    return this.currentNotice() || messageText(this.navigator, this.cruiseState(), this.units)
+    return this.currentNotice() || this.transitText() || messageText(this.navigator, this.cruiseState(), this.units)
   }
 
   /** for the phone page */
   private roadText(): string {
-    return this.currentNotice() || roadText(this.navigator, this.cruiseState(), this.units)
+    return this.currentNotice() || this.transitText() || roadText(this.navigator, this.cruiseState(), this.units)
   }
 
   private debugText(): string {
@@ -313,6 +379,7 @@ class AtlasApp {
   }
 
   private currentLimit(): SpeedLimit {
+    if (this.transit.riding) return UNKNOWN_LIMIT
     if (this.config.forcedLimit) return this.config.forcedLimit
     return this.isOnDrivingRoute() ? (this.navigator.progress?.limit ?? UNKNOWN_LIMIT) : this.limits.snapshot.limit
   }
@@ -321,15 +388,49 @@ class AtlasApp {
 
   private go(destination: Destination): void {
     this.lookupId++
+    this.clearPlan()
+    if (this.travelMode === 'transit') void this.transit.start(destination)
+    else void this.navigator.start([destination])
+  }
+
+  private get plannedPoints(): Destination[] {
+    return this.travelMode === 'transit' ? this.transitPlanner.points : this.planner.points
+  }
+
+  private clearPlan(): void {
     this.planner.clear()
-    void this.navigator.start([destination])
+    this.transitPlanner.clear()
+  }
+
+  private chooseRoute(index: number): void {
+    if (this.transit.active) this.transit.choose(index)
+    else if (this.navigator.active) this.navigator.choose(index)
+    else if (this.travelMode === 'transit') this.transitPlanner.choose(index)
+    else this.planner.choose(index)
+  }
+
+  /** The glasses list them in the menu, the phone in its sheet. */
+  private async askForOptions(): Promise<void> {
+    this.tell('Looking for options…', LOOKUP_NOTICE_MS)
+    await this.transit.newOptions()
+    const { options, error } = this.transit
+    this.tell(options.length ? 'Options are in\nthe menu' : error || 'No other options')
   }
 
   private setPlan(points: Destination[]): void {
+    if (this.travelMode === 'transit') return void this.transitPlanner.set(points, this.near())
     void this.planner.set(points, this.near(), this.navigator.profile)
   }
 
   private startPlannedTrip(): void {
+    if (this.travelMode === 'transit') {
+      const { points: [destination], journeys, chosen: index } = this.transitPlanner
+      if (!destination || !journeys[index]) return
+      this.lookupId++
+      void this.transit.start(destination, journeys[index])
+      this.clearPlan()
+      return void this.render()
+    }
     const { points, routes, chosen } = this.planner
     if (!points.length) return
     this.lookupId++
@@ -340,6 +441,7 @@ class AtlasApp {
 
   /** Changes the running trip, or the one being planned. */
   private editPoints(edit: (points: Destination[]) => Destination[]): void {
+    if (this.travelMode === 'transit') return // one destination
     const { navigator, planner } = this
     const points = navigator.active ? navigator.points : planner.points
     const edited = edit(points)
@@ -350,14 +452,28 @@ class AtlasApp {
 
   /** Returns what brings the trip back, unless a new one was started since. */
   private endTrip(): () => void {
+    if (this.transit.active) return this.endTransitTrip()
     const { points, profile } = this.navigator
     this.lookupId++
     this.navigator.stop()
     return () => {
-      if (this.navigator.active || !points.length) return
-      this.planner.clear()
+      if (this.navigator.active || this.transit.active || !points.length) return
+      this.clearPlan()
+      this.travelMode = profile
       this.navigator.profile = profile
       void this.navigator.start(points)
+    }
+  }
+
+  private endTransitTrip(): () => void {
+    const { destination, journey } = this.transit
+    this.lookupId++
+    this.transit.stop()
+    return () => {
+      if (this.navigator.active || this.transit.active || !destination) return
+      this.clearPlan()
+      this.travelMode = 'transit'
+      void this.transit.start(destination, journey ?? undefined)
     }
   }
 
@@ -385,13 +501,18 @@ class AtlasApp {
     }, 200)
   }
 
-  private setProfile(profile: Profile): void {
+  private setProfile(profile: TravelMode): void {
     const { navigator } = this
-    navigator.profile = profile
-    this.renderPhone()
+    const planned = this.plannedPoints
+    this.travelMode = profile
+    if (profile !== 'transit') navigator.profile = profile
     void saveProfile(this.bridge, profile)
-    if (navigator.active && navigator.state !== 'arrived') void navigator.start(navigator.points)
-    else if (this.planner.state !== 'idle') this.setPlan(this.planner.points)
+    if (planned.length) {
+      this.clearPlan()
+      return this.setPlan(planned)
+    }
+    this.renderPhone()
+    if (profile !== 'transit' && navigator.active && navigator.state !== 'arrived') void navigator.start(navigator.points)
   }
 
   private async setPlaces(places: Place[]): Promise<boolean> {
@@ -458,6 +579,10 @@ class AtlasApp {
       case 'end': return void this.endTrip()
       case 'skip': return void this.navigator.skipStop()
       case 'save': return void this.saveSpot()
+      case 'next-step': return this.transit.next()
+      case 'previous-step': return this.transit.previous()
+      case 'new-options': return void this.askForOptions()
+      case 'journey': return this.transit.choose(action.index)
     }
   }
 
@@ -479,7 +604,7 @@ class AtlasApp {
 export async function startApp(): Promise<void> {
   const root = document.querySelector<HTMLElement>('#app')
   if (!root) throw new Error('#app is missing from index.html')
-  const config = parseConfig(location.search, import.meta.env.VITE_MAPBOX_TOKEN)
+  const config = parseConfig(location.search, import.meta.env.VITE_MAPBOX_TOKEN, import.meta.env.VITE_TRANSIT_URL, import.meta.env.VITE_TRANSIT_CODE)
   if (!config.mapboxToken && !config.forcedLimit) {
     console.info('No VITE_MAPBOX_TOKEN: speed limits are off (shown as --).')
   }

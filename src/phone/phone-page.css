@@ -75,6 +75,8 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { 
   background: var(--blue); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px rgb(0 0 0 / 45%); box-sizing: border-box;
   height: 24px; width: 24px;
 }
+/* over the boarding markers and pins */
+.map .puck { z-index: 1; }
 .puck.pointing { height: 38px; width: 38px; }
 .puck.pointing::before {
   background: #fff; clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%); content: ''; height: 19px; left: 8px;
@@ -87,6 +89,23 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) { 
   font-size: 13px; font-weight: 700; height: 24px; justify-content: center; width: 24px;
 }
 .map-pin.end { background: var(--green); border: 7px solid var(--text); box-sizing: border-box; }
+
+/* Near Sydney's own colours, adjusted so that white icons and the lines on the dark sheet can be seen. */
+.mode-train { --mode: #d96a00; }
+.mode-metro { --mode: #168388; }
+.mode-light-rail { --mode: #e0323d; }
+.mode-bus { --mode: #0085c3; }
+.mode-coach { --mode: #a052b5; }
+.mode-ferry { --mode: #438f22; }
+.mode-walk { --mode: #636366; }
+
+/* Its icon lies on the stop: map-view.ts knows the middle of it. */
+.map-ride {
+  align-items: center; background: var(--mode); border: 2px solid #fff; border-radius: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
+  box-sizing: border-box; color: #fff; display: flex; font-size: 13px; font-weight: 700; gap: 4px; height: 28px; padding: 0 4px;
+}
+.map-ride .icon { height: 16px; width: 16px; }
+.map-ride span { max-width: 80px; overflow: hidden; padding-right: 4px; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Over the map */
 .top {
@@ -228,6 +247,24 @@ main input { caret-color: var(--blue); }
 .route small { flex: 1; text-align: right; }
 .route[aria-pressed='true'] { background: var(--fill); }
 .route[aria-pressed='true'] strong { color: var(--green); }
+
+.sheet .journey { flex-wrap: wrap; }
+.journey .summary { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; }
+.segments button:disabled { opacity: 0.4; }
+.sheet .journey-parts { list-style: none; margin: 12px 0 0; padding: 0 16px; }
+.journey-parts li { display: flex; flex-direction: column; font-size: 15px; line-height: 20px; min-height: 28px; padding: 4px 0 16px 40px; position: relative; }
+.mode-badge {
+  background: var(--mode); border-radius: 50%; display: grid; height: 28px; left: 0; place-items: center; position: absolute; top: 0; width: 28px;
+}
+.journey-parts .mode-badge { color: #fff; }
+.mode-badge .icon { height: 18px; width: 18px; }
+/* The line on to the next step, dotted for a walk. */
+.journey-parts li:not(:last-child)::before {
+  background: var(--mode); border-radius: 2px; bottom: 2px; content: ''; left: 12px; position: absolute; top: 30px; width: 4px;
+}
+.journey-parts li.mode-walk:not(:last-child)::before { background: radial-gradient(circle, #8e8e93 2px, transparent 2.5px) center top / 4px 8px repeat-y; }
+.journey-parts strong { font-weight: 600; }
+.journey-parts span { color: var(--dim); }
 
 .stats { display: flex; justify-content: space-between; text-align: center; }
 .stats div { display: flex; flex: 1; flex-direction: column; }

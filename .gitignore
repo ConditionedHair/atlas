@@ -5,3 +5,6 @@ dist
 !.env.example
 .idea
 .DS_Store
+relay/.check
+.vercel
+graphify-out

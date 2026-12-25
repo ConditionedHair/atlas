@@ -8,10 +8,10 @@ import type { PhoneActions, PhoneView } from '../../src/phone/types'
 
 const view: PhoneView = {
   mode: 'browse', speed: '30', unit: 'mph', limit: '25', over: false, units: 'mph', banner: null,
-  profile: 'driving-traffic', places: [], points: [], routes: [], chosen: 0,
+  profile: 'driving-traffic', places: [], points: [], routes: [], transit: null, chosen: 0,
   plan: { state: 'idle', error: '' },
   trip: { arrived: false, eta: '9:08', duration: '3 min', distance: '1.5 mi', error: '' },
-  map: { token: undefined, mode: 'browse', position: null, live: false, pose: () => null, routes: [], chosen: 0, points: [] },
+  map: { token: undefined, mode: 'browse', position: null, live: false, pose: () => null, routes: [], journeys: [], chosen: 0, points: [] },
   debug: '',
 }
 const cafe: SearchResult = { name: 'Cafe', address: '1 Main St', lat: 1, lon: 2 }
@@ -63,6 +63,9 @@ beforeEach(() => {
     chooseRoute: vi.fn(),
     startTrip: vi.fn(),
     endTrip: vi.fn(() => undo),
+    nextStep: vi.fn(),
+    previousStep: vi.fn(),
+    newOptions: vi.fn(),
     addStop: vi.fn(),
     movePoint: vi.fn(),
     removePoint: vi.fn(),
@@ -375,4 +378,50 @@ describe('settings', () => {
 it('says so when there is no map', async () => {
   await show()
   expect(root.textContent).toContain('No Mapbox token')
+})
+
+describe('public transport', () => {
+  const plan = { mode: 'plan' as const, points: [cafe], plan: { state: 'ready' as const, error: '' } }
+  const option = { times: '10:42 → 11:15', duration: '33 min', summary: 'walk 5 · T1 · walk 3', status: 'live' }
+  const part = { mode: 'train' as const, title: 'T1 to Penrith', detail: 'Central Station, Platform 18 → Parramatta Station, 8 stops', times: '10:47 → 11:12' }
+  const transit = { options: [option, { ...option, times: '10:47 → 11:24', status: 'sched' }], parts: [part], ridesLeft: 1, running: false }
+
+  it('can be chosen for one destination, but not with stops', async () => {
+    await show(plan)
+    await click('Transit')
+    expect(actions.setProfile).toHaveBeenCalledWith('transit')
+    await show({ ...plan, points: [cafe, work] })
+    expect(find<HTMLButtonElement>('Transit').disabled).toBe(true)
+    expect(root.textContent).toContain('Transit goes to one place at a time.')
+  })
+  it('lists journeys with the parts of the chosen one, and no Add stop', async () => {
+    await show({ ...plan, profile: 'transit', transit })
+    const cards = [...root.querySelectorAll<HTMLElement>('.journey')]
+    expect(cards.map(card => card.getAttribute('aria-pressed'))).toEqual(['true', 'false'])
+    expect(cards[1].textContent).toContain('sched')
+    expect(root.textContent).toContain('Platform 18')
+    expect(root.textContent).toContain('Transport for NSW')
+    expect(() => find('Add stop')).toThrow()
+    await act(() => cards[1].click())
+    expect(actions.chooseRoute).toHaveBeenCalledWith(1)
+    await click('Go')
+    expect(actions.startTrip).toHaveBeenCalled()
+  })
+  it('starts each step with an icon, named for screen readers unless the title says it', async () => {
+    const walk = { mode: 'walk' as const, title: 'Walk 3 min', detail: 'to Home', times: '' }
+    await show({ ...plan, profile: 'transit', transit: { ...transit, parts: [part, walk] } })
+    const badges = [...root.querySelectorAll('.journey-parts .mode-badge')]
+    expect(badges.map(badge => badge.querySelectorAll('svg path').length)).toEqual([1, 1])
+    expect(badges.map(badge => badge.getAttribute('aria-label'))).toEqual(['Train', null])
+    expect(badges[1].getAttribute('aria-hidden')).toBe('true')
+  })
+  it('steps through a running trip and asks for other journeys', async () => {
+    await show({ mode: 'trip', points: [cafe], profile: 'transit', transit: { ...transit, options: [], running: true } })
+    expect(root.textContent).toContain('ride left')
+    await click('Next step')
+    await click('Previous step')
+    await click('New options')
+    expect([actions.nextStep, actions.previousStep, actions.newOptions].map(action => action.mock.calls.length)).toEqual([1, 1, 1])
+    expect(() => find('Add stop')).toThrow()
+  })
 })

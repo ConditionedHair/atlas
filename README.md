@@ -24,7 +24,7 @@ The middle stays empty, so the road is clear.
 
 ### Trips
 
-- **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike or walking, then press **Go**. The glasses start at the same moment.
+- **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike, walking or transit, then press **Go**. The glasses start at the same moment.
 - **Home and Office:** the first tap asks for the address. The pencil changes it later; so does press and hold, or Settings. Saving closes the sheet and shows the address that was found.
 - **More map:** drag the handle on top of the sheet down, or tap it, to shrink the sheet to its first row.
 - **Stops:** **Add stop** works before and during a trip, up to 10 places. The arrows reorder them. The glasses show "Stop 1 of 2" at each one and carry on to the next. "Skip stop" is in the glasses menu.
@@ -36,6 +36,29 @@ The middle stays empty, so the road is clear.
 - **Off route:** after 3 fixes in a row more than 35 m from the route (or driving the wrong way along it), the app asks for a new route.
 - **Offline:** the current route keeps working. Failed requests are retried after 5 s, then less often, up to once a minute.
 - **Saved places:** in Settings on the phone, give a name and an address, or tap **Use current location**. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
+
+### Public transport (Greater Sydney and NSW)
+
+Trains, metro, buses, light rail and ferries, with data from Transport for NSW (TfNSW).
+
+- **Plan:** choose **Transit** on the phone. It lists up to 4 journeys leaving now, with lines, platforms, stops and times, and suggests the one that arrives first. A saved place started from the glasses takes that one.
+- **On the glasses:** walking directions to the stop, then the line and the minutes left, then the stops left and where to get off, then the next ride. `Next stop` means get off there.
+- **`sched`:** the time only comes from the timetable. A live time turns into `sched` after 3 minutes without news.
+- **In a tunnel** there is no GPS, so Atlas goes by the times. If it gets the moment wrong, use **Next step** or **Previous step** in the glasses menu or on the phone.
+- **Trouble:** `Missed it?`, `Missed your stop` and `Change at risk` offer **New options**. Atlas never switches by itself.
+- **Without a connection** a running trip goes on with its last times.
+- **Not included:** other regions, stops on the way, leaving later, fares, service alerts, school buses, and on-demand buses that need booking.
+- The distances and times that decide when you are waiting, on board or off are in `FOLLOWING` (`src/transit/follower.ts`). They are starting values and still need tuning on real trips.
+- Cancelled services are recognised by TfNSW's status text. None came up while building this, so that part is untested on real data.
+
+**Setting it up.** TfNSW's replies can't be read by a web page directly, so a small relay (`relay/`) passes them on and keeps the key.
+
+1. Create an account at https://opendata.transport.nsw.gov.au and an API key with the Trip Planner APIs.
+2. Run `cp relay/.env.example relay/.env.local` and fill in `TFNSW_API_KEY`. `npm run check:transit` then tries real trips between public places and shows what is live.
+3. Deploy the `relay` folder as its own Vercel project, with `TFNSW_API_KEY` and `ATLAS_CODE` (any long random text) as environment variables.
+4. Put its address and the same code in the app's `.env.local` as `VITE_TRANSIT_URL` and `VITE_TRANSIT_CODE`, and add the address to the `whitelist` in `app.json`.
+
+Your position and destination go to the relay and on to TfNSW. The relay doesn't store or log them. The code is part of the app bundle, so it only keeps strangers out; the TfNSW key never leaves the relay. TfNSW allows 60,000 requests a day by default; a trip uses one or two a minute.
 
 ### Speed and limit
 
@@ -91,8 +114,10 @@ src/
   phone/        the page on the phone: map, bottom sheet (Preact, Mapbox GL)
   location/     GPS sources (real and simulated), distances, speed and heading
   nav/          routes, stops, trip progress, the previewed trip, places
+  transit/      public transport: journeys, live times, following a trip
   limit/        speed limits
   map/          the map: tiles, geometry, movement between fixes, zoom, drawing, when to send a frame
+relay/          passes public transport requests on to TfNSW
 tests/          mirrors src/
 ```
 
@@ -111,7 +136,7 @@ npm run dev
 npx evenhub-simulator "http://localhost:5173/?fake=1" --automation-port 9898
 ```
 
-Other URL flags: `?fake=route&go=40.7850,-73.9680` drives a real route in New York, and `&detour=1` misses a turn on the way to test rerouting. `go` also takes an address, and `&from=40.7128,-74.0060` starts the simulated drive somewhere else. `?fake=drive` simulates driving at about 31 mph. `?fakelimit=25mph` or `?fakelimit=50` (km/h) forces a speed limit without a token, so `?fake=drive&fakelimit=25mph` shows the over-limit state. `?mapms=1000` sets the shortest time between map frames. `?probe=1` runs the Phase 0 probe. Keep the simulator window visible, because macOS pauses the app's timers when it is covered.
+Other URL flags: `?fake=route&go=40.7850,-73.9680` drives a real route in New York, and `&detour=1` misses a turn on the way to test rerouting. `go` also takes an address, and `&from=40.7128,-74.0060` starts the simulated drive somewhere else. `?fake=drive` simulates driving at about 31 mph. `?fake=transit&go=-33.92,151.207` runs a made-up 9-minute public transport trip with a change and a tunnel, without a key or relay. `?fakelimit=25mph` or `?fakelimit=50` (km/h) forces a speed limit without a token, so `?fake=drive&fakelimit=25mph` shows the over-limit state. `?mapms=1000` sets the shortest time between map frames. `?probe=1` runs the Phase 0 probe. Keep the simulator window visible, because macOS pauses the app's timers when it is covered.
 
 ## Test on your glasses
 

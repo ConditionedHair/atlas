@@ -9,6 +9,7 @@
     "build": "npm run typecheck && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check:transit": "node --env-file=relay/.env.local relay/check.ts",
     "qr": "evenhub qr --url http://$(ipconfig getifaddr en0):5173",
     "qr:probe": "evenhub qr --url \"http://$(ipconfig getifaddr en0):5173/?probe=1\"",
     "pack": "npm run build && evenhub pack app.json dist -o atlas.ehpk",

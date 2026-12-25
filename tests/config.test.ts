@@ -4,7 +4,7 @@ import { parseConfig, parseFakeLimit } from '../src/config'
 describe('config', () => {
   it('defaults to the real GPS and no overrides', () => {
     expect(parseConfig('', ' ')).toEqual({
-      fakeMode: null, detour: false, fakeStart: null, destination: null, forcedLimit: null, mapIntervalMs: null, mapboxToken: undefined,
+      fakeMode: null, detour: false, fakeStart: null, destination: null, forcedLimit: null, mapIntervalMs: null, mapboxToken: undefined, relay: null,
     })
   })
   it('reads the testing flags', () => {
@@ -16,7 +16,12 @@ describe('config', () => {
       forcedLimit: { kind: 'limit', value: 25, unit: 'mph' },
       mapIntervalMs: 2000,
       mapboxToken: 'pk.x',
+      relay: null,
     })
+  })
+  it('needs both the address and the code of the relay', () => {
+    expect(parseConfig('', '', ' https://relay.test/ ', 'code').relay).toEqual({ url: 'https://relay.test', code: 'code' })
+    expect(parseConfig('', '', 'https://relay.test', '').relay).toBeNull()
   })
   it('ignores a map interval that makes no sense', () => {
     expect(parseConfig('?mapms=fast').mapIntervalMs).toBeNull()

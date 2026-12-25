@@ -323,7 +323,7 @@ class AtlasApp {
     if (state !== 'running' || !status || !journey) return NO_TURN
     if (status.phase === 'walk' && walk.state === 'navigating') return this.turnOf(walk)
     const panel = transitPanel(status, journey, Date.now())
-    return panel ? { ...NO_TURN, headline: panel.headline, street: panel.detail } : NO_TURN
+    return panel ? { ...NO_TURN, headline: panel.headline, street: panel.detail, vehicle: panel.vehicle } : NO_TURN
   }
 
   private turnOf({ state, progress, points }: Navigator): TurnModel {

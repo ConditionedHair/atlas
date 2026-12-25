@@ -64,6 +64,15 @@ describe('what the glasses show', () => {
   })
 })
 
+describe('the vehicle on the panel', () => {
+  const at = (phase: 'walk' | 'wait' | 'ride' | 'alight', legIndex: number) =>
+    transitPanel(status(phase, legIndex, 3), onTrain, NOW)?.vehicle
+  it('shows while waiting and riding only', () => {
+    expect([at('wait', 1), at('ride', 1)]).toEqual(['train', 'train'])
+    expect([at('walk', 0), at('alight', 1)]).toEqual([undefined, undefined])
+  })
+})
+
 describe('what the phone lists', () => {
   it('sums up a journey', () => {
     expect(journeyOption(onTrain, NOW)).toMatchObject({ summary: 'walk 3 · T1 · walk 7', status: 'sched' })

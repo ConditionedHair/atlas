@@ -23,6 +23,8 @@ export function countdown(ms: number, now: number): string {
 export interface TransitPanel {
   headline: string
   detail: string
+  /** what to look for, or what you are on */
+  vehicle?: RideMode
 }
 
 const nextRide = ({ legs }: Journey, from: number): RideLeg | null => legs.slice(from).find(isRide) ?? null
@@ -37,11 +39,11 @@ export function transitPanel(status: TransitStatus, journey: Journey, now: numbe
   switch (status.phase) {
     case 'wait': {
       const time = leg.stops[0].depart!
-      if (leg.cancelled) return { headline: leg.line, detail: 'Cancelled' }
-      return { headline: `${leg.line}  ${countdown(best(time), now)}`, detail: timeText(time, leg, now) }
+      if (leg.cancelled) return { headline: leg.line, detail: 'Cancelled', vehicle: leg.mode }
+      return { headline: `${leg.line}  ${countdown(best(time), now)}`, detail: timeText(time, leg, now), vehicle: leg.mode }
     }
     case 'ride':
-      return { headline: status.stopsLeft === 1 ? 'Next stop' : `${status.stopsLeft} stops`, detail: timeText(last.arrive!, leg, now) }
+      return { headline: status.stopsLeft === 1 ? 'Next stop' : `${status.stopsLeft} stops`, detail: timeText(last.arrive!, leg, now), vehicle: leg.mode }
     case 'alight': return { headline: 'Get off', detail: '' }
     case 'arrived': return null
   }

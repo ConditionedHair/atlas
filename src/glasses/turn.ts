@@ -3,6 +3,8 @@
 import { formatDistance } from '../format'
 import { toRadians } from '../location/geo'
 import type { Step } from '../nav/directions'
+import type { RideMode } from '../transit/journey'
+import { VEHICLE_PATHS, VEHICLE_SIZE } from '../transit/vehicles'
 import type { Units } from '../units'
 import { boldFont, context2d } from './canvas'
 import { drawSegments, segmentWidth } from './segments'
@@ -25,6 +27,8 @@ export interface TurnModel {
   street: string
   /** big text instead of an arrow and a distance, e.g. "T1  4 min" */
   headline?: string
+  /** drawn before the headline */
+  vehicle?: RideMode
 }
 
 const ANGLES: Record<string, number> = {
@@ -150,21 +154,37 @@ function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
 
 const HEADLINE_SIZES = [28, 24, 20]
 
-/** The largest size that fits. */
-function drawHeadline(ctx: CanvasRenderingContext2D, headline: string): void {
+/** 1.5 times the drawing, so that its edges stay sharp */
+const VEHICLE_HEIGHT = 36
+const VEHICLE_TOP = 7
+const VEHICLE_GAP = 10
+
+/** The largest size that fits, with the vehicle to its left. */
+function drawHeadline(ctx: CanvasRenderingContext2D, headline: string, vehicle?: RideMode): void {
+  const room = vehicle ? RIGHT - VEHICLE_HEIGHT - VEHICLE_GAP : RIGHT
   for (const size of HEADLINE_SIZES) {
     ctx.font = boldFont(size)
-    if (ctx.measureText(headline).width <= RIGHT) break
+    if (ctx.measureText(headline).width <= room) break
   }
   ctx.textAlign = 'right'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText(fitText(ctx, headline), RIGHT, DISTANCE_TOP + DIGIT_HEIGHT)
+  const text = fitText(ctx, headline, room)
+  ctx.fillText(text, RIGHT, DISTANCE_TOP + DIGIT_HEIGHT)
+  if (vehicle) drawVehicle(ctx, vehicle, Math.floor(RIGHT - ctx.measureText(text).width - VEHICLE_GAP - VEHICLE_HEIGHT))
 }
 
-/** Cuts text to the width of the panel. */
-function fitText(ctx: CanvasRenderingContext2D, text: string): string {
+function drawVehicle(ctx: CanvasRenderingContext2D, vehicle: RideMode, left: number): void {
+  ctx.save()
+  ctx.translate(left, VEHICLE_TOP)
+  ctx.scale(VEHICLE_HEIGHT / VEHICLE_SIZE, VEHICLE_HEIGHT / VEHICLE_SIZE)
+  ctx.fill(new Path2D(VEHICLE_PATHS[vehicle]), 'evenodd')
+  ctx.restore()
+}
+
+/** Cuts text to a width, the panel's unless told otherwise. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, room = RIGHT): string {
   let fitted = text
-  while (fitted && ctx.measureText(fitted).width > RIGHT) fitted = `${fitted.replace(/…$/, '').slice(0, -1).trimEnd()}…`
+  while (fitted && ctx.measureText(fitted).width > room) fitted = `${fitted.replace(/…$/, '').slice(0, -1).trimEnd()}…`
   return fitted
 }
 
@@ -186,7 +206,7 @@ export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
     drawArrow(ctx, model.arrow)
     ctx.restore()
   }
-  if (model.headline) drawHeadline(ctx, model.headline)
+  if (model.headline) drawHeadline(ctx, model.headline, model.vehicle)
   ctx.font = boldFont(18)
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'

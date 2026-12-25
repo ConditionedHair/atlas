@@ -9,9 +9,10 @@
 - **Map:** the same icon, with the line name, where each ride of the chosen journey is boarded. Other journeys get none. During a trip the whole journey keeps its icons.
 - Sydney's own mode colours (picked by the user): orange train, teal metro, red light rail, blue bus, purple coach, green ferry.
 - Shapes differ too, so colour is never the only clue. Screen readers hear the vehicle type.
+- **Glasses** (added later at the user's request): the same drawing, in one colour, before the panel's text while waiting and riding. Not while walking, when the turn arrow is there, or at "Get off".
 
 ## Non-goals
-- The glasses, the list of journeys to choose from, and the colour of the route line, which stays green.
+- The list of journeys to choose from, and the colour of the route line, which stays green.
 
 ## Approaches
 1. **One set of SVG icons in `icons.tsx`, used by both (chosen).** Matches the existing icons and works in the page and in map markers.

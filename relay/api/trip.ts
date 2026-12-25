@@ -1,5 +1,3 @@
-// The Vercel function: POST /api/trip.
-
 import { handleTrip } from '../lib/trip.js'
 
 declare const process: { env: Record<string, string | undefined> }

@@ -1,7 +1,3 @@
-// Draws the map: roads, the route ahead and the position marker.
-// Black is "off" on the glasses, so everything is light on black, and the
-// route is the brightest line.
-
 import { boldFont, context2d } from '../glasses/canvas'
 import type { Route } from '../nav/directions'
 import {
@@ -16,22 +12,16 @@ import type { RoadKind, RoadTile } from './tiles'
 
 export const MAP_WIDTH = 144
 export const MAP_HEIGHT = 144
-/** Low on the map, so most of it shows what is ahead. */
 export const MARKER: ScreenPoint = { x: MAP_WIDTH / 2, y: 108 }
 
 export interface MapFrame {
 	view: MapView
 	tiles: RoadTile[]
 	route: Route | null
-	/** metres along the route */
 	along: number
-	/** why there is no map, or '' */
 	notice: string
 }
 
-// Thin lines, so little light is in view and the images stay small. The
-// simulator shows grey #999 and up at full brightness, so roads stay below
-// that and only the route is white. Real glasses may need other values.
 const ROAD_STYLES: Record<RoadKind, { width: number; colour: string }> = {
 	path: { width: 1, colour: '#444' },
 	minor: { width: 2, colour: '#777' },
@@ -39,9 +29,7 @@ const ROAD_STYLES: Record<RoadKind, { width: number; colour: string }> = {
 	highway: { width: 3, colour: '#888' }
 }
 const ROUTE_WIDTH = 5
-/** black edge that separates the route and the marker from what is below them */
 const EDGE = 2
-/** Beyond the map at every scale. A route that comes back later isn't drawn yet. */
 const ROUTE_AHEAD_METRES = 3_000
 
 function strokeLines(
@@ -61,7 +49,6 @@ function strokeLines(
 	ctx.stroke()
 }
 
-/** False when the line is certainly outside the map. */
 export function mayBeVisible(
 	line: ScreenPoint[],
 	margin = ROUTE_WIDTH
@@ -92,7 +79,6 @@ function drawRoads(
 		main: [],
 		highway: []
 	}
-	// Driveways and paths only make a wider map harder to read.
 	const showPaths = view.metresPerPixel <= SCALES[0].metresPerPixel
 	for (const { roads } of tiles) {
 		for (const { kind, points } of roads) {
@@ -124,7 +110,6 @@ function drawRoute(
 	strokeLines(ctx, [line], ROUTE_WIDTH, '#fff')
 }
 
-/** An arrow, or a dot while the heading isn't known. */
 function drawMarker(ctx: CanvasRenderingContext2D, hasHeading: boolean): void {
 	const { x, y } = MARKER
 	ctx.beginPath()
@@ -146,7 +131,6 @@ function drawMarker(ctx: CanvasRenderingContext2D, hasHeading: boolean): void {
 
 const LABEL_SIZE = 14
 
-/** Text with a black edge, so it stays readable over roads. */
 function drawLabel(
 	ctx: CanvasRenderingContext2D,
 	text: string,
@@ -176,6 +160,6 @@ export function drawMap(canvas: HTMLCanvasElement, frame: MapFrame): void {
 	drawRoads(ctx, frame)
 	if (frame.route) drawRoute(ctx, frame, frame.route)
 	drawMarker(ctx, frame.view.heading !== null)
-	if (frame.view.heading === null) drawLabel(ctx, 'N ↑', 18, 12) // the map isn't heading-up yet
+	if (frame.view.heading === null) drawLabel(ctx, 'N ↑', 18, 12)
 	if (frame.notice) drawLabel(ctx, frame.notice, MAP_WIDTH / 2, 40)
 }

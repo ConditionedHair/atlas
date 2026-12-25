@@ -1,5 +1,3 @@
-// Pieces shared by the plan and the running trip.
-
 import type { Destination } from '../nav/directions'
 import { Icon } from './icons'
 import type { PhoneActions, RouteOption } from './types'
@@ -9,7 +7,6 @@ interface ItineraryProps {
 	actions: PhoneActions
 }
 
-/** The stops and the destination, in order. */
 export function Itinerary({ points, actions }: ItineraryProps) {
 	if (points.length < 2) return null
 	const last = points.length - 1

@@ -1,5 +1,3 @@
-// Text formatting shared by the glasses and the phone page.
-
 import type { Units } from './units'
 
 const FEET_PER_METRE = 3.28084
@@ -9,7 +7,6 @@ const roundTo = (value: number, step: number): number =>
 	Math.round(value / step) * step
 const twoDigits = (value: number): string => String(value).padStart(2, '0')
 
-/** Rounded so the number is glanceable and the panel isn't re-sent every second. */
 export function formatDistance(metres: number, units: Units): string {
 	if (units === 'mph') {
 		const feet = metres * FEET_PER_METRE
@@ -29,18 +26,15 @@ export function formatDuration(seconds: number): string {
 		: `${Math.floor(minutes / 60)} h ${twoDigits(minutes % 60)}`
 }
 
-/** Local time as H:MM. */
 export function formatClock(date: Date): string {
 	return `${date.getHours()}:${twoDigits(date.getMinutes())}`
 }
 
-/** When a trip with this long to go ends, as H:MM. */
 export const arrivalTime = (
 	remainingSeconds: number,
 	now = Date.now()
 ): string => formatClock(new Date(now + remainingSeconds * 1000))
 
-/** One line of the 284 px message box holds roughly 28 characters. */
 export function clipLine(text: string, max = 28): string {
 	return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }

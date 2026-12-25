@@ -1,5 +1,3 @@
-// Snaps GPS fixes to a route: distance along it, next turn, limit, off-route.
-
 import type { SpeedLimit } from '../limit/maxspeed'
 import {
 	METRES_PER_DEGREE,
@@ -12,43 +10,33 @@ import type { Fix } from '../location/motion'
 import type { Route, Step } from './directions'
 
 export const TRACKING = {
-	/** further from the route than this (or the fix accuracy) counts as off it */
 	offRouteMetres: 35,
-	/** consecutive bad fixes before we say so */
 	offRouteFixes: 3,
-	/** m/s; above this, travelling against the route is wrong-way */
 	wrongWaySpeed: 3,
 	wrongWayDegrees: 120,
 	arriveMetres: 25,
-	/** fixes worse than this are ignored */
 	maxAccuracy: 100
 }
 
 export interface Progress {
-	/** metres along the route */
 	along: number
-	/** metres from the route */
 	offset: number
 	remaining: number
 	remainingSeconds: number
 	next: Step | null
 	toNext: number
-	/** street we're on */
 	road: string
 	limit: SpeedLimit
 	offRoute: boolean
-	/** at the end of the route, past all its stops */
 	arrived: boolean
 }
 
 interface Snap {
-	/** index of the segment's first coordinate */
 	seg: number
 	along: number
 	offset: number
 }
 
-/** Steps that need no action from the driver. */
 export function isTrivial(step: Step): boolean {
 	if (step.type === 'notification' || step.type === 'depart') return true
 	return (
@@ -63,11 +51,6 @@ export class RouteTracker {
 	private started = false
 	private last: Progress | null = null
 
-	/**
-	 * `leg` counts the stops already passed. Only the current leg is matched, so
-	 * a stop at the end of a dead end isn't skipped, and leaving it the same way
-	 * isn't taken for driving backwards.
-	 */
 	constructor(
 		readonly route: Route,
 		public leg = 0
@@ -91,8 +74,6 @@ export class RouteTracker {
 		if (this.last && (fix.accuracy ?? 0) > TRACKING.maxAccuracy)
 			return this.last
 		const limit = Math.max(TRACKING.offRouteMetres, fix.accuracy ?? 0)
-		// Look near the last position first, so a route that crosses or doubles
-		// back on itself doesn't make progress jump.
 		let s = this.started
 			? this.snap(
 					fix,
@@ -149,7 +130,6 @@ export class RouteTracker {
 		const f = len > 0 ? Math.min(1, (along - r.cumDistance[seg]) / len) : 0
 		const doneTime =
 			r.cumTime[seg] + f * (r.cumTime[seg + 1] - r.cumTime[seg])
-		// Scaled so the total matches the route duration, which includes turn delays.
 		const remainingSeconds =
 			total > 0
 				? r.duration * (1 - doneTime / total)
@@ -181,7 +161,6 @@ export class RouteTracker {
 		}
 	}
 
-	/** Nearest point on the route between two distances along it. */
 	private snap(p: LatLon, from: number, to: number): Snap {
 		const { coords, cumDistance } = this.route
 		const ky = METRES_PER_DEGREE
@@ -207,7 +186,6 @@ export class RouteTracker {
 					offset
 				}
 		}
-		// A stop right where the leg starts leaves nothing to match.
 		return best.offset === Infinity && (from > 0 || to < Infinity)
 			? this.snap(p, 0, Infinity)
 			: best

@@ -1,20 +1,3 @@
-// Atlas glasses layout (576×288). The middle stays empty, so the road is clear.
-//
-//   ┌ 144 ┐                              ┌───── 220 ─────┐ 0
-//   │     │                              │ turn  ↱ 0.2 mi│
-//   ┌─────┐ 72                           │ street        │
-//   │ map │      message (only when      └───────────────┘ 72
-//   │ 144 │      there is one)                            76
-//   │  ▲  │      debug (long-press)                       136
-//   └─────┘ 216                          ┌───── 220 ─────┐ 192
-//                                        │  ETA   23:02  │
-//                                        │ (35)  [ 31 ]  │
-//                                        └───────────────┘ 288
-//
-// The map is one image on purpose. An image can be at most 288×144, and two
-// images arrive one after the other, which tears the map when it turns.
-// A full-screen text container underneath captures input.
-
 import {
 	ImageContainerProperty,
 	MenuContainerProperty,
@@ -67,8 +50,6 @@ function textContainer(
 		yPosition: box.y,
 		width: box.width,
 		height: box.height,
-		// No padding: a line is ~27 px, so any padding overflows the two-line boxes
-		// and the firmware draws a scrollbar.
 		borderWidth: 0,
 		borderColor: 0,
 		paddingLength: 0,
@@ -100,7 +81,6 @@ export interface PageLayout {
 	menuObject: MenuContainerProperty
 }
 
-/** The page, for both createStartUpPageContainer and rebuildPageContainer. */
 export function buildPage(
 	menu: MenuEntry[],
 	message: string,
@@ -164,7 +144,6 @@ export function buildPage(
 const SPEED_BOX = { x: 106, y: 27, width: 112, height: 67 }
 const DIGIT_HEIGHT = 36
 
-/** Speed in a thin box. Over the limit the box gets heavier; nothing flashes or fills. */
 function drawSpeed(
 	ctx: CanvasRenderingContext2D,
 	{ speed, unit, over }: HudModel
@@ -191,7 +170,6 @@ function drawSpeed(
 	ctx.fillText(unit.toUpperCase(), centre, y + 56)
 }
 
-/** A small ring with the limit. An unknown limit shows nothing. */
 function drawLimitSign(
 	ctx: CanvasRenderingContext2D,
 	{ limit, over }: HudModel
@@ -211,7 +189,6 @@ function drawLimitSign(
 	ctx.fillText(limit, x, y + 1)
 }
 
-/** Draw the speed, limit and arrival time. Black is "off" on the glasses. */
 export function drawHud(canvas: HTMLCanvasElement, model: HudModel): void {
 	canvas.width = HUD_WIDTH
 	canvas.height = HUD_HEIGHT

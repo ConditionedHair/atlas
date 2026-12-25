@@ -1,8 +1,3 @@
-// Checks TfNSW's live data on real trips between public places, before anything
-// is built on it. Needs TFNSW_API_KEY in relay/.env.local:
-//   npm run check:transit
-// Saves the replies in relay/.check/ (git-ignored).
-
 import { mkdir, writeFile } from 'node:fs/promises'
 import { handleTrip, type TripRequest } from './lib/trip.ts'
 
@@ -89,7 +84,6 @@ for (const [name, request] of TRIPS) {
 	)
 	rides.slice(0, 3).forEach((ride) => console.log(describe(ride)))
 
-	// Can a ride that has already left still be refreshed?
 	const stop = rides[0]?.origin?.id
 	if (!stop) continue
 	const past = Date.now() - 10 * 60_000

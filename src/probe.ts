@@ -1,15 +1,3 @@
-// Atlas — Phase 0 probe.
-//
-// Answers the two questions the navigation app depends on, on real hardware:
-//   1. Do GPS updates keep arriving while the iPhone is locked / the Even app
-//      is in the background?  (gaps are logged and persisted)
-//   2. How fast can we push a 576-wide map strip (two 288×144 images)?
-//
-// Glasses layout: status text on top, the "strip" (two image containers)
-// below. Tap = reset stats, long press = show gap log, double tap = exit.
-// Open with ?probe=1. Add &fake=1 to drive it from a simulated walk (the
-// simulator has no GPS).
-
 import {
 	CreateStartUpPageContainer,
 	ImageContainerProperty,
@@ -34,7 +22,6 @@ const bridge = await waitForEvenAppBridge()
 const display = new DisplayQueue(bridge)
 const fake = new URLSearchParams(location.search).has('fake')
 
-// ── page ─────────────────────────────────────────────────────────────
 const eventLayer = new TextContainerProperty({
 	xPosition: 0,
 	yPosition: 0,
@@ -86,7 +73,6 @@ const created = await bridge.createStartUpPageContainer(
 )
 if (created !== 0) console.error('createStartUpPageContainer failed:', created)
 
-// ── probe state ──────────────────────────────────────────────────────
 const motion = new MotionTracker()
 const startedAt = Date.now()
 let fixes = 0
@@ -125,9 +111,7 @@ function onLocation(location: AppLocation): void {
 	lastFix = { ...fix, kmh: toKmh(speed), heading }
 }
 
-// ── location source ──────────────────────────────────────────────────
 if (fake) {
-	// A 200 m-radius loop at walking-ish speed.
 	let a = 0
 	setInterval(() => {
 		a += 0.01
@@ -147,7 +131,6 @@ if (fake) {
 		)
 }
 
-// ── rendering ────────────────────────────────────────────────────────
 const strip = document.createElement('canvas')
 strip.width = W
 strip.height = STRIP_H
@@ -159,7 +142,6 @@ function drawStrip(): void {
 	ctx.strokeStyle = '#fff'
 	ctx.lineWidth = 2
 	ctx.strokeRect(1, 1, W - 2, STRIP_H - 2)
-	// A sweeping bar makes dropped/late frames obvious on the glasses.
 	const x = (tick * 24) % W
 	ctx.fillStyle = '#888'
 	ctx.fillRect(x, 8, 12, STRIP_H - 16)
@@ -209,7 +191,6 @@ async function frame(): Promise<void> {
 }
 setInterval(() => void frame(), 1000)
 
-// ── input ────────────────────────────────────────────────────────────
 bridge.onEvenHubEvent((event) => {
 	const gesture = gestureOf(event)
 	if (gesture === 'double-tap') {
@@ -229,7 +210,6 @@ bridge.onEvenHubEvent((event) => {
 	}
 })
 
-// ── phone page ───────────────────────────────────────────────────────
 const app = document.querySelector<HTMLDivElement>('#app')
 function renderPhone(): void {
 	if (!app) return

@@ -19,7 +19,6 @@ import train from './fixtures/train.json'
 const NOW = Date.parse('2026-12-24T23:45:00Z')
 const MINUTE = 60_000
 const rides = (journey: Journey) => journey.legs.filter(isRide)
-/** the same journey, every ride `minutes` late and freshly tracked */
 const late = (
 	journey: Journey,
 	minutes: number[],

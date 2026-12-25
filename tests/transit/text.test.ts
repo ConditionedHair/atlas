@@ -15,7 +15,6 @@ import change from './fixtures/change.json'
 import train from './fixtures/train.json'
 
 const NOW = Date.parse('2026-12-24T23:45:00Z')
-/** the clock where the tests run */
 const clock = (iso: string) => {
 	const date = new Date(iso)
 	return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`
@@ -84,7 +83,6 @@ describe('what the glasses show', () => {
 		expect(shown(onTrain, 'ride', 1, 1, 'missed-stop')[2]).toBe(
 			'Missed your stop\nMenu: New options'
 		)
-		// On the way, where to get off matters more.
 		expect(shown(changing, 'ride', 1, 2, 'change-at-risk')[2]).toBe(
 			'Change at risk\nCentral Station'
 		)

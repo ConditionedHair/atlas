@@ -1,5 +1,3 @@
-// Where GPS updates come from: the phone, or a simulated source.
-
 import {
 	AppLocationAccuracy,
 	type AppLocation,
@@ -9,7 +7,6 @@ import {
 export type LocationListener = (location: AppLocation) => void
 
 export interface LocationSource {
-	/** False when the phone refused, e.g. because the permission is missing. */
 	start(): Promise<boolean>
 	stop(): Promise<void>
 }
@@ -32,7 +29,6 @@ export class PhoneLocationSource implements LocationSource {
 		this.bridge.onAppLocationChanged(this.onLocation)
 		const accepted =
 			await this.bridge.startAppLocationUpdates(UPDATE_OPTIONS)
-		// The stream may need a restart after the phone was locked or the app was in the background.
 		document.addEventListener('visibilitychange', () => {
 			if (!document.hidden && !this.stopped)
 				void this.bridge.startAppLocationUpdates(UPDATE_OPTIONS)
@@ -46,7 +42,6 @@ export class PhoneLocationSource implements LocationSource {
 	}
 }
 
-/** Adapts a simulated source, which starts at once and returns its stop function. */
 export class FakeLocationSource implements LocationSource {
 	private stopFake: (() => void) | null = null
 

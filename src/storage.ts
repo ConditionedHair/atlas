@@ -1,5 +1,3 @@
-// Small helpers over the bridge's key/value storage (strings only).
-
 import { asObject, isFiniteNumber } from './json'
 import type { LatLon } from './location/geo'
 import type { TravelMode } from './transit/mode'
@@ -19,7 +17,6 @@ const KEYS = {
 } as const
 
 export interface LastPosition extends LatLon {
-	/** ms since epoch */
 	t: number
 }
 
@@ -62,7 +59,6 @@ export async function loadLastPosition(
 	}
 }
 
-/** Saves at most once per `everyMs`, so a 1 Hz GPS stream doesn't hammer storage. */
 export function createLastPositionSaver(
 	store: KeyValueStore,
 	everyMs = 30_000
@@ -85,7 +81,6 @@ export async function loadPlaces(store: KeyValueStore): Promise<Place[]> {
 	}
 }
 
-/** False when the place list could not be stored, so the UI can say so. */
 export async function savePlaces(
 	store: KeyValueStore,
 	places: Place[]

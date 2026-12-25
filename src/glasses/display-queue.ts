@@ -5,24 +5,13 @@ import {
 	type EvenAppBridge
 } from '@evenrealities/even_hub_sdk'
 
-/** `background` work (the map) waits until no `normal` work is queued. */
 export type Priority = 'normal' | 'background'
 
 interface PendingImage {
 	bytes: Uint8Array
-	/** resolves once the image is sent */
 	sent: Promise<number | null>
 }
 
-/**
- * Serialises every display write. The SDK requires image sends to be
- * non-concurrent and at least MIN_GAP_MS apart; text upgrades share the
- * same BLE link, so they go through the same queue.
- *
- * Images are "latest wins": if a frame for a container is still queued when
- * a newer one arrives, the older one is dropped, so a slow link never builds
- * a backlog of stale map frames.
- */
 export class DisplayQueue {
 	static readonly MIN_GAP_MS = 100
 	private readonly jobs: Record<Priority, (() => Promise<void>)[]> = {
@@ -32,7 +21,6 @@ export class DisplayQueue {
 	private working = false
 	private lastImageAt = 0
 	private readonly pendingImages = new Map<number, PendingImage>()
-	/** rolling stats for the probe / tuning */
 	readonly stats = { frames: 0, dropped: 0, failed: 0, lastMs: 0, avgMs: 0 }
 
 	constructor(private readonly bridge: EvenAppBridge) {}
@@ -53,7 +41,6 @@ export class DisplayQueue {
 		})
 	}
 
-	/** Resolves with the milliseconds the image took on the link, or null when it failed. */
 	image(
 		containerID: number,
 		containerName: string,
@@ -63,7 +50,7 @@ export class DisplayQueue {
 		const waiting = this.pendingImages.get(containerID)
 		if (waiting) {
 			this.stats.dropped++
-			waiting.bytes = bytes // the already-queued job will send the newest bytes
+			waiting.bytes = bytes
 			return waiting.sent
 		}
 		const sent = this.enqueue(async () => {
@@ -75,7 +62,6 @@ export class DisplayQueue {
 		return sent
 	}
 
-	/** Run any other display call (e.g. a page rebuild) in order with the rest. */
 	async run(job: () => Promise<void>): Promise<void> {
 		await this.enqueue(job)
 	}
@@ -109,7 +95,6 @@ export class DisplayQueue {
 		return null
 	}
 
-	/** Resolves with the job's result, or null when it threw. */
 	private enqueue<T>(
 		job: () => Promise<T>,
 		priority: Priority = 'normal'
@@ -130,7 +115,6 @@ export class DisplayQueue {
 	private async work(): Promise<void> {
 		if (this.working) return
 		this.working = true
-		// Starting a microtask later keeps `image` free to register its pending bytes first.
 		await Promise.resolve()
 		for (;;) {
 			const job = this.jobs.normal.shift() ?? this.jobs.background.shift()

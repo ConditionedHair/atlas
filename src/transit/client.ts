@@ -1,20 +1,15 @@
-// Asks our relay (relay/) for journeys. It holds the TfNSW key.
-
 import { asObject, asString } from '../json'
 import type { LatLon } from '../location/geo'
 import { parseJourneys, type Journey } from './journey'
 
 export interface RelayConfig {
-	/** e.g. https://atlas-relay.vercel.app */
 	url: string
 	code: string
 }
 
-/** The same as in relay/lib/trip.ts. */
 export interface TripRequest {
 	from: LatLon | { stop: string }
 	to: LatLon
-	/** leave after this, ms since epoch; now by default */
 	at?: number
 }
 
@@ -48,7 +43,6 @@ const ERRORS: Record<string, TransitError> = {
 
 const point = ({ lat, lon }: LatLon): LatLon => ({ lat, lon })
 
-/** Never throws; without a journey it says why. */
 export async function fetchJourneys(
 	{ from, to, at }: TripRequest,
 	relay: RelayConfig | null,

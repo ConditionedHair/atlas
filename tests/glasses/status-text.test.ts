@@ -58,7 +58,7 @@ describe('roadText', () => {
 	})
 	it('shows the next street, time and distance left, and arrival time', () => {
 		const progress = new RouteTracker(route()).update(at(0, 500), 12, 0)
-		const now = new Date(2026, 0, 1, 9, 5).getTime() // 3 min left
+		const now = new Date(2026, 0, 1, 9, 5).getTime()
 		expect(
 			roadText(
 				trip({ state: 'navigating', progress }),

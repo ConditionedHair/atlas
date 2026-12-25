@@ -1,5 +1,3 @@
-// Keeps the times of a running journey up to date.
-
 import type { LatLon } from '../location/geo'
 import type { TripRequest } from './client'
 import {
@@ -14,12 +12,9 @@ import {
 	type TransitStop
 } from './journey'
 
-/** A live time older than this counts as scheduled. */
 export const LIVE_FOR_MS = 3 * 60_000
-/** Ask from a little earlier, so the ride itself isn't cut off. */
 const LEAD_MS = 60_000
 
-/** Asks again for the ride at or after `legIndex`; null when none is left. */
 export function refreshRequest(
 	journey: Journey,
 	legIndex: number,
@@ -47,7 +42,6 @@ function sameRide(ride: RideLeg, other: RideLeg): boolean {
 	const [a, b] = [ride.stops[0], other.stops[0]]
 	const sameStart =
 		a.stationId === b.stationId && a.depart?.planned === b.depart?.planned
-	// One vehicle can come by twice, so its trip ID alone isn't enough.
 	return (
 		sameStart &&
 		(ride.tripId && other.tripId
@@ -65,7 +59,6 @@ function updateRide(ride: RideLeg, fresh: RideLeg): RideLeg {
 	const stops = ride.stops.map((stop) => {
 		const update = fresh.stops.find((other) => samePlannedStop(stop, other))
 		if (!update) return stop
-		// The first stop of a reply has no arrival and the last no departure.
 		return {
 			...stop,
 			platform: update.platform || stop.platform,
@@ -81,7 +74,6 @@ function updateRide(ride: RideLeg, fresh: RideLeg): RideLeg {
 	}
 }
 
-/** The same journey with newer times. Rides that aren't in `fresh` stay as they are. */
 export function mergeTimes(journey: Journey, fresh: Journey[]): Journey {
 	const rides = fresh.flatMap((other) => other.legs.filter(isRide))
 	const legs = journey.legs.map((leg): Leg => {
@@ -92,10 +84,6 @@ export function mergeTimes(journey: Journey, fresh: Journey[]): Journey {
 	return { legs, ...journeyTimes(legs, journey.depart) }
 }
 
-/**
- * The first ride from `legIndex` on that is cancelled or leaves before we can
- * be there. `aboard`: we are on the ride at `legIndex`, so that one is fine.
- */
 export function changeAtRisk(
 	journey: Journey,
 	legIndex: number,

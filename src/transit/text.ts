@@ -1,5 +1,3 @@
-// A transit trip in words, for the glasses and the phone.
-
 import { clipLine, formatClock, formatDuration } from '../format'
 import type { TransitTrip } from './trip'
 import type { TransitStatus } from './follower'
@@ -18,25 +16,21 @@ import { isLive } from './refresh'
 
 const clock = (ms: number): string => formatClock(new Date(ms))
 
-/** "10:42", or "10:42 sched" when it only comes from the timetable. */
 export const timeText = (
 	time: ServiceTime,
 	ride: RideLeg,
 	now: number
 ): string => `${clock(best(time))}${isLive(time, ride, now) ? '' : ' sched'}`
 
-/** "now", "4 min", or the time itself when it is far away. */
 export function countdown(ms: number, now: number): string {
 	const minutes = Math.floor((ms - now) / 60_000)
 	if (minutes < 1) return 'now'
 	return minutes < 60 ? `${minutes} min` : clock(ms)
 }
 
-/** The big and the small line of the panel at the top right of the glasses. */
 export interface TransitPanel {
 	headline: string
 	detail: string
-	/** what to look for, or what you are on */
 	vehicle?: RideMode
 }
 
@@ -44,7 +38,6 @@ const nextRide = ({ legs }: Journey, from: number): RideLeg | null =>
 	legs.slice(from).find(isRide) ?? null
 const placeText = ({ name, platform }: TransitStop): string => platform || name
 
-/** null while the walking directions have the panel. */
 export function transitPanel(
 	status: TransitStatus,
 	journey: Journey,
@@ -86,7 +79,6 @@ export function transitPanel(
 	}
 }
 
-/** The two lines under the panel. */
 export function transitMessage(
 	status: TransitStatus,
 	journey: Journey,
@@ -135,7 +127,6 @@ export function transitMessage(
 	return ''
 }
 
-/** What to say while there is no journey to follow. */
 export function transitStateText({
 	state,
 	destination,
@@ -156,7 +147,6 @@ export function transitStateText({
 	}
 }
 
-/** "11:24 423, T1" for the glasses menu. */
 export const optionLabel = ({ legs, arrive }: Journey): string =>
 	`${clock(arrive)} ${
 		legs
@@ -164,8 +154,6 @@ export const optionLabel = ({ legs, arrive }: Journey): string =>
 			.map((ride) => ride.line)
 			.join(', ') || 'Walk'
 	}`
-
-// ── phone ────────────────────────────────────────────────────────────
 
 export type PartMode = RideMode | 'walk'
 
@@ -189,7 +177,6 @@ export interface JourneyOption {
 	times: string
 	duration: string
 	summary: string
-	/** "live", "sched" or "cancelled" */
 	status: string
 }
 
@@ -211,7 +198,6 @@ export function journeyOption(journey: Journey, now: number): JourneyOption {
 	}
 }
 
-/** The parts from `fromLeg` on. */
 export function journeyParts(
 	journey: Journey,
 	now: number,
@@ -240,7 +226,6 @@ export function journeyParts(
 	})
 }
 
-/** Minutes and rides still ahead. */
 export function journeyLeft(
 	journey: Journey,
 	status: TransitStatus,

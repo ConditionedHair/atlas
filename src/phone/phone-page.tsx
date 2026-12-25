@@ -1,8 +1,3 @@
-// The phone page: a map with one sheet over it. Browse, plan and trip follow
-// the app's state; adding a stop, Home/Office and settings open on top, and
-// closing one goes back to where it was opened.
-// Text from Mapbox and from storage is rendered as text, never as HTML.
-
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ROLE_NAMES, placeFor, type PlaceRole } from '../nav/places'
@@ -28,23 +23,19 @@ interface PhonePageProps {
 
 type Panel = 'stop' | 'settings' | PlaceRole
 
-/** px between the sheet and the edge of the screen, as in the CSS */
 const SHEET_MARGIN = 8
 
 export function PhonePage({ view, actions }: PhonePageProps) {
 	const { mode, banner } = view
-	/** what is open over the mode's own sheet, the top one last */
 	const [panels, setPanels] = useState<Panel[]>([])
 	const [toast, setToast] = useState<ToastMessage | null>(null)
 	const [follow, setFollow] = useState(true)
-	/** the sheet shows only its first row */
 	const [collapsed, setCollapsed] = useState(false)
 	const [sheetHeight, setSheetHeight] = useState(0)
 	const page = useRef<HTMLElement>(null)
 	const sheet = useRef<HTMLElement>(null)
 	const hidden = useKeyboard(page)
 
-	// A new plan, trip or the end of one brings the camera back.
 	useEffect(() => setFollow(true), [mode])
 	useEffect(() => {
 		if (mode === 'browse')
@@ -64,7 +55,6 @@ export function PhonePage({ view, actions }: PhonePageProps) {
 
 	const panel = panels.at(-1)
 	useEffect(() => setCollapsed(false), [mode, panel])
-	/** the other sheets have a single part, so nothing to hide */
 	const collapsible =
 		panel !== 'home' &&
 		panel !== 'office' &&
@@ -267,7 +257,6 @@ function RoundButton({
 	)
 }
 
-/** Draws the page, or updates it in place when it is already there. */
 export function renderPhonePage(
 	root: HTMLElement,
 	view: PhoneView,

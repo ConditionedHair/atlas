@@ -6,15 +6,12 @@ export interface RoadFixture {
 	class: string
 	type?: string
 	structure?: string
-	/** 1 = point, 2 = line, 3 = polygon */
 	geometryType?: number
-	/** tile units, 0..4096 */
 	points: [number, number][]
 }
 
 const zigzag = (value: number): number => (value << 1) ^ (value >> 31)
 
-/** MVT line geometry: MoveTo the first point, then LineTo the rest, as deltas. */
 function encodeLine(points: [number, number][]): number[] {
 	const out: number[] = []
 	let [x, y] = [0, 0]
@@ -28,7 +25,6 @@ function encodeLine(points: [number, number][]): number[] {
 	return out
 }
 
-/** A real vector tile with one layer, encoded the way Mapbox sends it. */
 export function encodeTile(
 	roads: RoadFixture[],
 	layerName = 'road'

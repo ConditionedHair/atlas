@@ -1,5 +1,3 @@
-// The glasses page: creates it, and re-sends only the parts that changed.
-
 import {
 	CreateStartUpPageContainer,
 	RebuildPageContainer,
@@ -16,12 +14,10 @@ import { drawTurn, turnKey, type TurnModel } from './turn'
 
 const MAX_TEXT_LENGTH = 1999
 const CREATED = 0
-/** Also what a WebView reload gets: the page already exists. */
 const CREATE_INVALID = 1
 
 const menuKeyOf = (menu: MenuEntry[]): string =>
 	menu.map((entry) => entry.label).join('\n')
-/** The SDK needs some content in a text container. */
 const orBlank = (text: string): string => text || ' '
 
 export interface ScreenText {
@@ -38,7 +34,6 @@ export class GlassesScreen {
 	private readonly sentText = new Map<number, string>()
 	private sentHud = ''
 	private sentTurn = ''
-	/** how long the last map frame took on the link */
 	mapMs: number | null = null
 	private menu: MenuEntry[] = []
 	private menuKey = ''
@@ -72,12 +67,10 @@ export class GlassesScreen {
 		console.error('createStartUpPageContainer failed:', result)
 	}
 
-	/** The action behind a menu item the user picked. */
 	menuAction(itemId: number | undefined): MenuAction | undefined {
 		return this.menu.find((entry) => entry.id === itemId)?.action
 	}
 
-	/** `readText` is called again after the images are encoded, so the text is current. */
 	async update(
 		menu: MenuEntry[],
 		hud: HudModel,
@@ -100,10 +93,6 @@ export class GlassesScreen {
 		this.sendText(CONTAINERS.debug, text.debug)
 	}
 
-	/**
-	 * Sends the map if it is due. It has background priority: speed, turn and
-	 * text wait for at most the one map image that is already on its way.
-	 */
 	async updateMap(frame: MapFrame, now = Date.now()): Promise<void> {
 		if (!this.mapThrottle.isDue(frame, now)) return
 		this.mapThrottle.start(frame, now)
@@ -125,10 +114,8 @@ export class GlassesScreen {
 		}
 	}
 
-	/** The menu belongs to the page, so changing it means rebuilding the page. */
 	private syncMenu(menu: MenuEntry[], text: ScreenText): void {
 		const key = menuKeyOf(menu)
-		// Kept even if the labels are the same: Home may have a new address.
 		this.menu = menu
 		if (key === this.menuKey) return
 		this.menuKey = key
@@ -144,15 +131,13 @@ export class GlassesScreen {
 			)
 				return
 			console.error('rebuildPageContainer failed')
-			this.menuKey = '' // try again on the next update
+			this.menuKey = ''
 		})
-		// A rebuilt page has empty images.
 		this.sentHud = ''
 		this.sentTurn = ''
 		this.mapThrottle.invalidate()
 	}
 
-	/** Resolves once the image is queued, not once it is on the glasses. */
 	private async sendImage(
 		container: Container,
 		canvas: HTMLCanvasElement

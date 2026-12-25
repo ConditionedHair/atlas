@@ -19,7 +19,6 @@ const view = (over: Partial<MapView> = {}): MapView => ({
 	...over
 })
 
-/** where a spot `east` / `north` metres from the origin lands on the strip, to the pixel */
 function project(east: number, north: number, over: Partial<MapView> = {}) {
 	const { x, y } = createProjection(
 		view(over),
@@ -60,8 +59,8 @@ describe('createProjection', () => {
 		}
 	})
 	it('turns the map so the heading points up', () => {
-		expect(project(100, 0, { heading: 90 })).toEqual({ x: 288, y: 62 }) // east is ahead
-		expect(project(0, 100, { heading: 90 })).toEqual({ x: 238, y: 112 }) // north is on the left
+		expect(project(100, 0, { heading: 90 })).toEqual({ x: 288, y: 62 })
+		expect(project(0, 100, { heading: 90 })).toEqual({ x: 238, y: 112 })
 		expect(project(0, -100, { heading: 180 })).toEqual({ x: 288, y: 62 })
 	})
 	it('keeps metres true away from the equator', () => {
@@ -104,7 +103,6 @@ describe('tilesInView', () => {
 		])
 	})
 	it('follows the rotation', () => {
-		// 600 m from the east edge: the wide strip reaches it heading north, not heading east.
 		const centre = { lat: middle.lat, lon: (tileMetres - 600) * M }
 		expect(tilesInView(view({ centre }), MARKER, SIZE, 14)).toHaveLength(2)
 		expect(
@@ -118,7 +116,7 @@ describe('routeAhead', () => {
 		const line = routeAhead(route(), 250, 10_000)
 		expect(line[0].lat / M).toBeCloseTo(250, 0)
 		expect(line[1].lat / M).toBeCloseTo(300, 0)
-		expect(line).toHaveLength(19) // the start plus vertices 3..20
+		expect(line).toHaveLength(19)
 	})
 	it('stops after the given distance', () => {
 		const line = routeAhead(route(), 250, 300)

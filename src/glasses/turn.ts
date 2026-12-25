@@ -1,5 +1,3 @@
-// The turn panel: arrow + distance, as data and as a canvas drawing.
-
 import { formatDistance } from '../format'
 import { toRadians } from '../location/geo'
 import type { Step } from '../nav/directions'
@@ -17,17 +15,13 @@ export type Arrow =
 	| { kind: 'arrive' }
 	| { kind: 'uturn'; left: boolean }
 	| { kind: 'roundabout'; exit: string }
-	/** degrees from straight ahead, right positive */
 	| { kind: 'turn'; angle: number }
 
 export interface TurnModel {
 	arrow: Arrow
 	distance: string
-	/** the street to turn onto, or the current one without a trip */
 	street: string
-	/** big text instead of an arrow and a distance, e.g. "T1  4 min" */
 	headline?: string
-	/** drawn before the headline */
 	vehicle?: RideMode
 }
 
@@ -46,7 +40,6 @@ export function arrowFor(step: Step | null): Arrow {
 	if (step.type === 'arrive') return { kind: 'arrive' }
 	if (step.type === 'roundabout' || step.type === 'rotary')
 		return { kind: 'roundabout', exit: step.exit ? String(step.exit) : '' }
-	// Mapbox has one "uturn"; which side it is on isn't given, so assume left.
 	if (step.modifier === 'uturn') return { kind: 'uturn', left: true }
 	return { kind: 'turn', angle: ANGLES[step.modifier ?? 'straight'] ?? 0 }
 }
@@ -56,7 +49,6 @@ export const NO_TURN: TurnModel = {
 	distance: '',
 	street: ''
 }
-/** closer than this, the panel says "now" */
 const NOW_METRES = 15
 
 export function turnModel(
@@ -77,7 +69,6 @@ export const turnKey = (model: TurnModel): string => JSON.stringify(model)
 
 const CENTRE_X = 32
 
-/** Arrow head at (x, y) pointing along `angle` (radians, 0 = up, clockwise). */
 function drawArrowHead(
 	ctx: CanvasRenderingContext2D,
 	x: number,
@@ -160,17 +151,14 @@ const RIGHT = TURN_WIDTH - 2
 const DIGIT_HEIGHT = 28
 const DISTANCE_TOP = 8
 const ARROW_SCALE = 0.72
-/** width of the arrow drawings before scaling */
 const ARROW_SIZE = 64
 
-/** Draws the distance against the right edge and returns where it starts. */
 function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
 	const [value, unit = ''] = distance.split(' ')
 	const baseline = DISTANCE_TOP + DIGIT_HEIGHT
 	ctx.textAlign = 'right'
 	ctx.textBaseline = 'alphabetic'
 	if (!unit) {
-		// "now"
 		ctx.font = boldFont(28)
 		ctx.fillText(value, RIGHT, baseline)
 		return RIGHT - ctx.measureText(value).width
@@ -188,12 +176,10 @@ function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
 
 const HEADLINE_SIZES = [28, 24, 20]
 
-/** 1.5 times the drawing, so that its edges stay sharp */
 const VEHICLE_HEIGHT = 36
 const VEHICLE_TOP = 7
 const VEHICLE_GAP = 10
 
-/** The largest size that fits, with the vehicle to its left. */
 function drawHeadline(
 	ctx: CanvasRenderingContext2D,
 	headline: string,
@@ -233,7 +219,6 @@ function drawVehicle(
 	ctx.restore()
 }
 
-/** Cuts text to a width, the panel's unless told otherwise. */
 function fitText(
 	ctx: CanvasRenderingContext2D,
 	text: string,
@@ -267,7 +252,6 @@ export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
 	ctx.font = boldFont(18)
 	ctx.textAlign = 'right'
 	ctx.textBaseline = 'middle'
-	// Without a turn the street moves up into the corner.
 	ctx.fillText(
 		fitText(ctx, model.street),
 		RIGHT,

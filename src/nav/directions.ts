@@ -1,6 +1,3 @@
-// Mapbox Directions v5: request URL and parsing into a flat, trackable route.
-// Annotations need overview=full; maxspeed exists only on driving profiles.
-
 import { asArray, asObject, asString, isFiniteNumber } from '../json'
 import { parseMaxspeed, type SpeedLimit } from '../limit/maxspeed'
 import { haversine, type LatLon } from '../location/geo'
@@ -14,25 +11,18 @@ export interface Destination extends LatLon {
 export interface Step {
 	type: string
 	modifier?: string
-	/** roundabout exit number */
 	exit?: number
-	/** street we turn onto (or destination sign) */
 	name: string
 	instruction: string
-	/** metres from the route start to this maneuver */
 	at: number
 }
 
 export interface Route {
 	coords: LatLon[]
-	/** metres from the start to each coordinate */
 	cumDistance: number[]
-	/** seconds from the start to each coordinate */
 	cumTime: number[]
-	/** limit per segment (coords.length - 1) */
 	limits: SpeedLimit[]
 	steps: Step[]
-	/** metres from the start to each intermediate stop */
 	stops: number[]
 	distance: number
 	duration: number
@@ -41,7 +31,6 @@ export interface Route {
 
 export interface DirectionsRequest {
 	from: LatLon
-	/** intermediate stops, then the destination */
 	points: LatLon[]
 	profile: Profile
 	heading?: number | null
@@ -65,7 +54,6 @@ export function buildDirectionsUrl(
 		access_token: token
 	})
 	if (alternatives) query.set('alternatives', 'true')
-	// Start in the direction we're travelling; the other entries are skipped.
 	if (heading !== undefined && heading !== null)
 		query.set(
 			'bearings',
@@ -74,7 +62,6 @@ export function buildDirectionsUrl(
 	return `https://api.mapbox.com/directions/v5/mapbox/${profile}/${[from, ...points].map(format).join(';')}?${query}`
 }
 
-/** Routes from a Directions response; [] when there is none (NoRoute, NoSegment, junk). */
 export function parseDirections(json: unknown): Route[] {
 	const { code, routes } = asObject(json)
 	if (code !== 'Ok') return []
@@ -97,7 +84,6 @@ function parseRoute(json: unknown): Route | null {
 	)
 		return null
 
-	// The route's line is one piece; annotations and steps come per leg.
 	const annotations = legs.map((leg) => asObject(leg.annotation))
 	const durations = annotations.flatMap((annotation) =>
 		asArray(annotation.duration)
@@ -142,20 +128,17 @@ function parseRoute(json: unknown): Route | null {
 	}
 }
 
-/** GeoJSON order is [lon, lat]. */
 function parseCoordinate(json: unknown): LatLon {
 	const [lon, lat] = asArray(json)
 	return { lat: Number(lat), lon: Number(lon) }
 }
 
-/** Steps of the leg between two of the route's coordinates. */
 function parseSteps(
 	json: unknown[],
 	cumDistance: number[],
 	start: number,
 	end: number
 ): Step[] {
-	// Consecutive steps share their joining coordinate, so step starts are indexes into the route's coords.
 	let index = start
 	const steps = json.map((item): Step => {
 		const raw = asObject(item)
@@ -184,7 +167,6 @@ export type RouteError = 'offline' | 'auth' | 'no-route' | 'server'
 export type RouteReply =
 	{ routes: Route[]; error: null } | { routes: []; error: RouteError }
 
-/** Never throws; without a route it says why. */
 export async function fetchRoutes(
 	request: DirectionsRequest,
 	token: string,

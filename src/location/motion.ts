@@ -1,21 +1,13 @@
-// GPS fixes, and a tracker that derives speed and heading from recent fixes
-// when the host does not provide them.
-
 import type { AppLocation } from '@evenrealities/even_hub_sdk'
 import { angleDiff, bearing, haversine, type LatLon } from './geo'
 
 export interface Fix extends LatLon {
-	/** ms since epoch */
 	t: number
-	/** m/s, from the host if it provides one */
 	speed?: number
-	/** degrees from true north, from the host if it provides one */
 	heading?: number
-	/** horizontal accuracy in metres */
 	accuracy?: number
 }
 
-/** The app's own form of an SDK location update. */
 export function toFix(location: AppLocation): Fix {
 	return {
 		lat: location.latitude,
@@ -28,36 +20,18 @@ export function toFix(location: AppLocation): Fix {
 }
 
 export interface Motion {
-	/** smoothed speed, m/s */
 	speed: number
-	/** heading in degrees, or null until we are moving */
 	heading: number | null
 }
 
 export interface MotionOptions {
-	/** smoothing factor for speed and heading, 0..1 (1 = no smoothing) */
 	alpha?: number
-	/** m/s; below this the heading is frozen so the map doesn't spin at a standstill */
 	minSpeed?: number
-	/** how far back (ms) we may look for a course anchor */
 	courseWindowMs?: number
-	/** minimum metres between anchor and current fix before we trust a derived course */
 	minCourseDist?: number
-	/** ms of history used for a derived speed (smooths 1 s jitter) */
 	speedWindowMs?: number
 }
 
-/**
- * Turns raw fixes into smoothed speed and a stable heading.
- * - Uses host speed/heading when valid (>= 0), else derives them from movement.
- * - A derived course is taken over a sliding window, not just consecutive
- *   fixes: at walking pace a 1 s step (~1.4 m) is below GPS noise, so we look
- *   back (up to `courseWindowMs`) for the newest fix that is at least
- *   max(minCourseDist, accuracy) away and take the bearing from it.
- * - On foot the derived course wins: the host may report the way the phone
- *   points, which says little about where someone is walking.
- * - Freezes heading below `minSpeed`.
- */
 export class MotionTracker {
 	private history: Fix[] = []
 	private motion: Motion = { speed: 0, heading: null }
@@ -69,7 +43,7 @@ export class MotionTracker {
 
 	constructor(options: MotionOptions = {}) {
 		this.alpha = options.alpha ?? 0.4
-		this.minSpeed = options.minSpeed ?? 1.0 // m/s (~3.6 km/h)
+		this.minSpeed = options.minSpeed ?? 1.0
 		this.courseWindowMs = options.courseWindowMs ?? 15_000
 		this.minCourseDist = options.minCourseDist ?? 8
 		this.speedWindowMs = options.speedWindowMs ?? 3_000
@@ -77,13 +51,11 @@ export class MotionTracker {
 
 	update(fix: Fix, onFoot = false): Motion {
 		const prev = this.history.at(-1)
-		if (prev && fix.t <= prev.t) return { ...this.motion } // out-of-order / duplicate fix
+		if (prev && fix.t <= prev.t) return { ...this.motion }
 
-		// Drop history outside the course window, then derive what the host didn't give us.
 		this.history = this.history.filter(
 			(old) => fix.t - old.t <= this.courseWindowMs
 		)
-		// After a longer gap, speed still comes from the previous fix, however old.
 		const isSparse = this.history.length === 0
 		const rawSpeed =
 			fix.speed !== undefined && fix.speed >= 0
@@ -100,7 +72,6 @@ export class MotionTracker {
 		this.history.push(fix)
 
 		if (rawSpeed !== undefined) {
-			// A speed from before a gap says nothing about now, so don't smooth with it.
 			this.motion.speed = isSparse
 				? rawSpeed
 				: this.motion.speed +
@@ -119,7 +90,6 @@ export class MotionTracker {
 		return { ...this.motion }
 	}
 
-	/** Average speed from the oldest fix within the speed window (or the previous fix). */
 	private derivedSpeed(fix: Fix, prev: Fix | undefined): number | undefined {
 		let anchor = prev
 		if (!anchor) return undefined
@@ -131,7 +101,6 @@ export class MotionTracker {
 		return haversine(anchor, fix) / seconds
 	}
 
-	/** Bearing from the newest fix in the window that is clearly further than the noise. */
 	private derivedCourse(fix: Fix): number | undefined {
 		for (let i = this.history.length - 1; i >= 0; i--) {
 			const anchor = this.history[i]

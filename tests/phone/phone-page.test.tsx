@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -83,13 +82,11 @@ function find<T extends HTMLElement = HTMLElement>(label: string): T {
 	if (!match) throw new Error(`Nothing labelled "${label}"`)
 	return match
 }
-/** Clicks, then lets the async handlers finish. */
 const click = (label: string) =>
 	act(async () => {
 		find(label).click()
 		await new Promise((resolve) => setTimeout(resolve))
 	})
-/** Enter on the keyboard. */
 const submit = (label: string) =>
 	act(async () => {
 		find<HTMLInputElement>(label).form?.dispatchEvent(
@@ -235,7 +232,6 @@ describe('Home and Office', () => {
 			'office',
 			'5 Work Ave, Boston'
 		)
-		// Saved: the sheet is gone, and says what was found.
 		expect(root.querySelector('.toast')?.textContent).toContain(
 			'Office saved: 1 Main St, Boston'
 		)
@@ -411,7 +407,7 @@ describe('the grabber', () => {
 			grabber.dispatchEvent(
 				new PointerEvent('pointerup', { bubbles: true, clientY: to })
 			)
-			grabber.click() // browsers send one after a mouse drag
+			grabber.click()
 		})
 
 	it('collapses and expands the sheet with a tap or a drag', async () => {
@@ -424,7 +420,7 @@ describe('the grabber', () => {
 		expect(sheet().classList.contains('collapsed')).toBe(true)
 		await drag('Expand', 560, 500)
 		expect(sheet().classList.contains('collapsed')).toBe(false)
-		await drag('Collapse', 560, 500) // already up
+		await drag('Collapse', 560, 500)
 		expect(sheet().classList.contains('collapsed')).toBe(false)
 	})
 	it('expands for typing and for another sheet', async () => {

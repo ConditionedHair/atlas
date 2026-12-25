@@ -57,7 +57,6 @@ describe('?fake=transit', () => {
 		expect([...warnings]).toEqual([''])
 	})
 
-	// A locked phone may get few fixes. Over 15 s apart, the shared speed no longer changes.
 	it.each([8, 16, 20])(
 		'gets there with a GPS fix only every %i seconds',
 		async (seconds) => {

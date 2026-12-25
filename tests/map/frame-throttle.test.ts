@@ -24,7 +24,6 @@ const frame = (
 })
 const north = (metres: number) => frame({ centre: { lat: metres * M, lon: 0 } })
 
-/** a throttle whose first frame went out at 0 and took `linkMs` */
 function sent(linkMs = 200, first = frame()): FrameThrottle {
 	const throttle = new FrameThrottle(TIMING)
 	throttle.start(first, 0)
@@ -39,8 +38,8 @@ describe('FrameThrottle', () => {
 
 	it('skips frames that would look the same', () => {
 		expect(sent().isDue(frame(), 60_000)).toBe(false)
-		expect(sent().isDue(north(1), 60_000)).toBe(false) // half a pixel
-		expect(sent().isDue(frame({ heading: 359 }), 60_000)).toBe(false) // 1° the short way round
+		expect(sent().isDue(north(1), 60_000)).toBe(false)
+		expect(sent().isDue(frame({ heading: 359 }), 60_000)).toBe(false)
 	})
 
 	it('sends after a visible move, turn or zoom', () => {
@@ -98,6 +97,6 @@ describe('FrameThrottle', () => {
 		throttle.start(frame(), 0)
 		throttle.finish(null)
 		expect(throttle.isDue(frame(), 100)).toBe(false)
-		expect(throttle.isDue(frame(), 2_000)).toBe(true) // counts as a slow link
+		expect(throttle.isDue(frame(), 2_000)).toBe(true)
 	})
 })

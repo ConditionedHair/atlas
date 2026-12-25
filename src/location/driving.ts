@@ -1,7 +1,3 @@
-// Tells travelling in a vehicle from walking, by speed. Waiting at a light
-// still counts as driving; it takes a while at walking pace to end it.
-
-/** m/s; faster than a run */
 const DRIVING_SPEED = 5
 const WALKING_SPEED = { min: 0.7, max: 2.5 }
 const WALKING_MS = 20_000

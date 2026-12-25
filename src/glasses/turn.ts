@@ -23,6 +23,8 @@ export interface TurnModel {
   distance: string
   /** the street to turn onto, or the current one without a trip */
   street: string
+  /** big text instead of an arrow and a distance, e.g. "T1  4 min" */
+  headline?: string
 }
 
 const ANGLES: Record<string, number> = {
@@ -146,6 +148,19 @@ function drawDistance(ctx: CanvasRenderingContext2D, distance: string): number {
   return left
 }
 
+const HEADLINE_SIZES = [28, 24, 20]
+
+/** The largest size that fits. */
+function drawHeadline(ctx: CanvasRenderingContext2D, headline: string): void {
+  for (const size of HEADLINE_SIZES) {
+    ctx.font = boldFont(size)
+    if (ctx.measureText(headline).width <= RIGHT) break
+  }
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(fitText(ctx, headline), RIGHT, DISTANCE_TOP + DIGIT_HEIGHT)
+}
+
 /** Cuts text to the width of the panel. */
 function fitText(ctx: CanvasRenderingContext2D, text: string): string {
   let fitted = text
@@ -171,9 +186,10 @@ export function drawTurn(canvas: HTMLCanvasElement, model: TurnModel): void {
     drawArrow(ctx, model.arrow)
     ctx.restore()
   }
+  if (model.headline) drawHeadline(ctx, model.headline)
   ctx.font = boldFont(18)
   ctx.textAlign = 'right'
   ctx.textBaseline = 'middle'
   // Without a turn the street moves up into the corner.
-  ctx.fillText(fitText(ctx, model.street), RIGHT, model.distance ? 58 : 14)
+  ctx.fillText(fitText(ctx, model.street), RIGHT, model.distance || model.headline ? 58 : 14)
 }

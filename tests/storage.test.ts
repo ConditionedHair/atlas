@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createLastPositionSaver, loadLastPosition, loadUnits, saveUnits, type KeyValueStore } from '../src/storage'
+import { createLastPositionSaver, loadLastPosition, loadProfile, loadUnits, saveProfile, saveUnits, type KeyValueStore } from '../src/storage'
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   const data = new Map<string, string>()
@@ -34,5 +34,16 @@ describe('storage', () => {
     const store = memoryStore()
     store.data.set('atlas.lastPos', '{oops')
     expect(await loadLastPosition(store)).toBeNull()
+  })
+})
+
+describe('travel mode', () => {
+  it('is remembered, transit included, and falls back to the car', async () => {
+    const store = memoryStore()
+    expect(await loadProfile(store)).toBe('driving-traffic')
+    for (const mode of ['transit', 'walking', 'cycling', 'driving-traffic'] as const) {
+      await saveProfile(store, mode)
+      expect(await loadProfile(store)).toBe(mode)
+    }
   })
 })

@@ -2,7 +2,7 @@
 
 import { asObject, isFiniteNumber } from './json'
 import type { LatLon } from './location/geo'
-import type { Profile } from './nav/directions'
+import type { TravelMode } from './transit/mode'
 import { parsePlaces, type Place } from './nav/places'
 import { defaultUnits, parseUnits, type Units } from './units'
 
@@ -75,16 +75,16 @@ export async function savePlaces(store: KeyValueStore, places: Place[]): Promise
   }
 }
 
-export async function loadProfile(store: KeyValueStore): Promise<Profile> {
+export async function loadProfile(store: KeyValueStore): Promise<TravelMode> {
   try {
     const profile = await store.getLocalStorage(KEYS.profile)
-    return profile === 'cycling' || profile === 'walking' ? profile : 'driving-traffic'
+    return profile === 'cycling' || profile === 'walking' || profile === 'transit' ? profile : 'driving-traffic'
   } catch {
     return 'driving-traffic'
   }
 }
 
-export async function saveProfile(store: KeyValueStore, profile: Profile): Promise<void> {
+export async function saveProfile(store: KeyValueStore, profile: TravelMode): Promise<void> {
   try {
     await store.setLocalStorage(KEYS.profile, profile)
   } catch (error) {

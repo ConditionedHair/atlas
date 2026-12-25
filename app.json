@@ -12,8 +12,8 @@
     },
     {
       "name": "network",
-      "desc": "Fetches map tiles, routes, traffic and place search from Mapbox.",
-      "whitelist": ["https://api.mapbox.com", "https://events.mapbox.com"]
+      "desc": "Fetches map tiles, routes, traffic and place search from Mapbox, and public transport from Transport for NSW.",
+      "whitelist": ["https://api.mapbox.com", "https://events.mapbox.com", "https://atlas-relay-psi.vercel.app"]
     }
   ],
   "supported_languages": ["en"]

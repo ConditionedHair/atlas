@@ -4,6 +4,7 @@ import mapboxgl, { type FilterSpecification, type GeoJSONSource, type Map as Map
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { angleDiff, haversine, type LatLon } from '../location/geo'
 import { glide, type MapPose } from './glide'
+import { isRide, type Journey } from '../transit/journey'
 import { createLensLayer } from './lens'
 import type { MapModel } from './types'
 
@@ -32,6 +33,12 @@ interface Camera extends LatLon {
   left: number
 }
 
+const sameItems = <T,>(a: T[], b: T[]): boolean => a.length === b.length && a.every((item, index) => item === b[index])
+
+/** The lines of a journey's rides or of its walks. */
+const legLines = ({ legs }: Journey, kind: 'ride' | 'walk'): LatLon[][] =>
+  legs.filter(leg => leg.kind === kind).map(leg => (leg.coords.length || !isRide(leg) ? leg.coords : leg.stops)).filter(line => line.length > 1)
+
 const lngLat = ({ lon, lat }: LatLon): [number, number] => [lon, lat]
 
 export class MapView {
@@ -40,6 +47,7 @@ export class MapView {
   private pins: Marker[] = []
   private loaded = false
   private drawnRoutes: MapModel['routes'] | null = null
+  private drawnJourneys: MapModel['journeys'] = []
   private drawnChosen = -1
   private drawnPoints = ''
   private drawnPuck = ''
@@ -144,27 +152,36 @@ export class MapView {
     // Over the roads but under the labels, so street names stay readable.
     const lastLine = layers.findLastIndex(layer => layer.type === 'line')
     const labels = layers.slice(lastLine + 1).find(layer => layer.type === 'symbol')?.id
-    for (const [id, color, width] of [['others', OTHER_ROUTE_COLOR, 5], ['route', ROUTE_COLOR, 7]] as const) {
+    for (const [id, color, width, dashes] of [
+      ['others', OTHER_ROUTE_COLOR, 5, null], ['route', ROUTE_COLOR, 7, null], ['walks', ROUTE_COLOR, 6, [0, 2]],
+    ] as const) {
       this.map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
       this.map.addLayer({
         id, type: 'line', source: id,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': color, 'line-width': width, 'line-emissive-strength': 1 },
+        paint: { 'line-color': color, 'line-width': width, 'line-emissive-strength': 1, ...(dashes && { 'line-dasharray': [...dashes] }) },
       }, labels)
     }
   }
 
-  private drawRoutes({ routes, chosen }: MapModel): void {
-    if (routes === this.drawnRoutes && chosen === this.drawnChosen) return
+  private drawRoutes({ routes, journeys, chosen }: MapModel): void {
+    const same = (journeys.length ? sameItems(journeys, this.drawnJourneys) : !this.drawnJourneys.length && routes === this.drawnRoutes)
+    if (same && chosen === this.drawnChosen) return
     this.drawnRoutes = routes
+    this.drawnJourneys = journeys
     this.drawnChosen = chosen
-    const setLines = (id: string, lines: MapModel['routes']) =>
+    const setLines = (id: string, lines: LatLon[][]) =>
       this.map.getSource<GeoJSONSource>(id)?.setData({
         type: 'Feature', properties: {},
-        geometry: { type: 'MultiLineString', coordinates: lines.map(route => route.coords.map(lngLat)) },
+        geometry: { type: 'MultiLineString', coordinates: lines.map(line => line.map(lngLat)) },
       })
-    setLines('others', routes.filter((_, index) => index !== chosen))
-    setLines('route', routes.filter((_, index) => index === chosen))
+    const isChosen = (_: unknown, index: number) => index === chosen
+    const isOther = (_: unknown, index: number) => index !== chosen
+    const lines = (items: MapModel['routes'], trips: Journey[]) =>
+      [...items.map(route => route.coords), ...trips.flatMap(trip => legLines(trip, 'ride'))]
+    setLines('others', lines(routes.filter(isOther), journeys.filter(isOther)))
+    setLines('route', lines(routes.filter(isChosen), journeys.filter(isChosen)))
+    setLines('walks', journeys.filter(isChosen).flatMap(trip => legLines(trip, 'walk')))
   }
 
   private drawPoints(points: MapModel['points']): void {
@@ -182,15 +199,16 @@ export class MapView {
   }
 
   /** Shows the whole plan. The other modes follow the position, frame by frame. */
-  private frameTrip({ position, routes, points }: MapModel): void {
+  private frameTrip({ position, routes, journeys, points }: MapModel): void {
     const bottom = this.bottomPadding()
-    const plan = `${bottom} ${routes.map(route => route.distance).join()} ${this.drawnPoints}`
+    const plan = `${bottom} ${routes.map(route => route.distance).join()} ${journeys.map(journey => journey.arrive).join()} ${this.drawnPoints}`
     if (plan === this.framedPlan) return
     this.framedPlan = plan
     const bounds = new mapboxgl.LngLatBounds()
     if (position) bounds.extend(lngLat(position))
     for (const point of points) bounds.extend(lngLat(point))
     for (const route of routes) for (const coord of route.coords) bounds.extend(lngLat(coord))
+    for (const journey of journeys) for (const leg of journey.legs) for (const coord of leg.coords) bounds.extend(lngLat(coord))
     if (bounds.isEmpty()) return
     const top = Math.min(TOP_INSET, this.map.getContainer().clientHeight - bottom - 80)
     this.map.fitBounds(bounds, {

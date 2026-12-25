@@ -79,12 +79,15 @@ export class MotionTracker {
 
     // Drop history outside the course window, then derive what the host didn't give us.
     this.history = this.history.filter(old => fix.t - old.t <= this.courseWindowMs)
-    const rawSpeed = fix.speed !== undefined && fix.speed >= 0 ? fix.speed : this.derivedSpeed(fix)
+    // After a longer gap, speed still comes from the previous fix, however old.
+    const isSparse = this.history.length === 0
+    const rawSpeed = fix.speed !== undefined && fix.speed >= 0 ? fix.speed : this.derivedSpeed(fix, prev)
     const rawHeading = fix.heading !== undefined && fix.heading >= 0 ? fix.heading % 360 : this.derivedCourse(fix)
     this.history.push(fix)
 
     if (rawSpeed !== undefined) {
-      this.motion.speed = prev ? this.motion.speed + this.alpha * (rawSpeed - this.motion.speed) : rawSpeed
+      // A speed from before a gap says nothing about now, so don't smooth with it.
+      this.motion.speed = isSparse ? rawSpeed : this.motion.speed + this.alpha * (rawSpeed - this.motion.speed)
     }
     if (rawHeading !== undefined && this.motion.speed >= this.minSpeed) {
       const { heading } = this.motion
@@ -95,8 +98,8 @@ export class MotionTracker {
   }
 
   /** Average speed from the oldest fix within the speed window (or the previous fix). */
-  private derivedSpeed(fix: Fix): number | undefined {
-    let anchor = this.history.at(-1)
+  private derivedSpeed(fix: Fix, prev: Fix | undefined): number | undefined {
+    let anchor = prev
     if (!anchor) return undefined
     for (let i = this.history.length - 2; i >= 0; i--) {
       if (fix.t - this.history[i].t > this.speedWindowMs) break

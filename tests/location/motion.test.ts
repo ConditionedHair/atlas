@@ -105,3 +105,28 @@ describe('MotionTracker course window', () => {
     expect(r.speed).toBe(3)
   })
 })
+
+describe('MotionTracker with sparse fixes', () => {
+  // Fixes further apart than the 15 s course window, as from a locked phone.
+  const mPerDegLat = 111195
+  const north = (metres: number, seconds: number) => ({ lat: metres / mPerDegLat, lon: 0, t: seconds * 1000 })
+
+  it('keeps deriving speed when every fix is outside the course window', () => {
+    const m = new MotionTracker()
+    m.update(north(0, 0))
+    expect(m.update(north(200, 20)).speed).toBeCloseTo(10, 1)
+    expect(m.update(north(300, 40)).speed).toBeCloseTo(5, 1)
+  })
+
+  it('drops a stale speed on the first fix after a single long gap', () => {
+    const m = new MotionTracker()
+    for (let s = 0; s <= 10; s++) m.update(north(20 * s, s))
+    expect(m.update(north(200, 70)).speed).toBeCloseTo(0, 5) // has not moved for 60 s
+  })
+
+  it('does not blend a host speed with one from before a long gap', () => {
+    const m = new MotionTracker()
+    m.update({ ...north(0, 0), speed: 20 })
+    expect(m.update({ ...north(200, 60), speed: 2 }).speed).toBe(2)
+  })
+})

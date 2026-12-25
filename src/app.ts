@@ -7,7 +7,7 @@ import {
 import { parseConfig, type AppConfig } from './config'
 import { arrivalTime, clipLine, formatClock } from './format'
 import { hudModel, type HudModel } from './glasses/hud'
-import { gestureOf } from './glasses/input'
+import { gestureOf, isExit } from './glasses/input'
 import { buildMenu, type MenuEntry } from './glasses/menu'
 import { GlassesScreen } from './glasses/screen'
 import {
@@ -762,13 +762,14 @@ class AtlasApp {
 	}
 
 	private onGlassesEvent(event: EvenHubEvent): void {
+		if (isExit(event)) return void this.shutDown()
 		if (event.menuItemClickEvent)
 			return this.onMenuItem(event.menuItemClickEvent.itemID)
 		switch (gestureOf(event)) {
 			case 'tap':
 				return this.switchReadout()
 			case 'double-tap':
-				return void this.exit()
+				return void this.bridge.shutDownPageContainer(1)
 			case 'long-press':
 				this.showDebug = !this.showDebug
 				return void this.render()
@@ -812,12 +813,11 @@ class AtlasApp {
 		void this.render()
 	}
 
-	private async exit(): Promise<void> {
+	private async shutDown(): Promise<void> {
 		this.exiting = true
 		clearInterval(this.ticker)
 		clearInterval(this.mapTicker)
 		await this.location.stop()
-		await this.bridge.shutDownPageContainer(1)
 	}
 }
 

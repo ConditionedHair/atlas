@@ -57,9 +57,6 @@ export function buildMenu({
 }: MenuState): MenuEntry[] {
 	const items: Omit<MenuEntry, 'id'>[] = []
 	if (active) {
-		items.push({ label: 'End route', action: { type: 'end' } })
-		if (stopsLeft > 0)
-			items.push({ label: 'Skip stop', action: { type: 'skip' } })
 		if (transit) {
 			items.push(
 				{ label: 'Next step', action: { type: 'next-step' } },
@@ -91,8 +88,12 @@ export function buildMenu({
 			})
 		}
 	}
-	if (items.length < MAX_ITEMS)
-		items.push({ label: 'Save this spot', action: { type: 'save' } })
+	items.push({ label: 'Save this spot', action: { type: 'save' } })
+	if (active) {
+		if (stopsLeft > 0)
+			items.push({ label: 'Skip stop', action: { type: 'skip' } })
+		items.push({ label: 'End route', action: { type: 'end' } })
+	}
 	return items.map(({ label, action }, index) => ({
 		id: index + 1,
 		label: clipBytes(label),

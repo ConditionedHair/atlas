@@ -11,6 +11,11 @@ describe('trip line', () => {
 		expect(tripLine('distance', drive, 'kmh')).toBe('2.3 km left')
 		expect(tripLine('distance', transit, 'kmh')).toBe('ETA 12:33')
 	})
+	it('goes back to the arrival time once no time is left', () => {
+		expect(tripLine('time', { ...drive, seconds: 0 }, 'kmh')).toBe(
+			'ETA 12:33'
+		)
+	})
 	it('cycles, without distance on transit', () => {
 		expect(nextReadout('arrival', drive)).toBe('time')
 		expect(nextReadout('time', drive)).toBe('distance')

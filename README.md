@@ -122,7 +122,7 @@ Checked in December 2026 (Product Terms of October 20, 2026):
 
 ### Exiting
 
-After a double-tap, Atlas stops when the glasses report the exit. The simulator doesn't report it, so 30 seconds after the double-tap Atlas also checks whether its page still exists, and stops if it is gone (`src/glasses/exit-check.ts`). This still needs checking on real glasses.
+After a double-tap, Atlas stops when the glasses report the exit. The simulator doesn't report it, so from 30 seconds after the double-tap Atlas also checks every 10 seconds, for 5 minutes, whether its page still exists. It stops once the page has been gone for 30 seconds while the glasses are connected (`src/glasses/exit-check.ts`). A lost connection doesn't count. This still needs checking on real glasses.
 
 ### Phase 0 probe
 

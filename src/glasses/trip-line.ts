@@ -28,7 +28,8 @@ export function tripLine(
 	{ arrival, seconds, metres }: TripLeft,
 	units: Units
 ): string {
-	if (readout === 'time') return `${formatDuration(seconds)} left`
+	if (readout === 'time' && seconds > 0)
+		return `${formatDuration(seconds)} left`
 	if (readout === 'distance' && metres !== null)
 		return `${formatDistance(metres, units)} left`
 	return `ETA ${arrival}`

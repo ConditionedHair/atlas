@@ -13,15 +13,15 @@ const DEGREES_PER_METRE = 4
 
 const WORLD_METRES = METRES_PER_DEGREE * 360
 
-/** The direction of the road at `position` that best fits `heading`, or `heading` when none does. */
-export function roadHeading(tiles: RoadTile[], position: LatLon, heading: number): number {
+/** The direction of the road at `position` that best fits `heading`, or `heading` when none does. Paths only count on foot. */
+export function roadHeading(tiles: RoadTile[], position: LatLon, heading: number, onFoot = false): number {
   const at = toWorld(position)
   const metres = WORLD_METRES * Math.cos(toRadians(position.lat))
   let best = heading
   let bestScore = Infinity
   for (const { roads } of tiles) {
     for (const { kind, points } of roads) {
-      if (kind === 'path') continue
+      if (kind === 'path' && !onFoot) continue
       for (let i = 1; i < points.length; i++) {
         const ax = (points[i - 1].x - at.x) * metres
         const ay = (points[i - 1].y - at.y) * metres

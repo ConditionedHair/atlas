@@ -73,6 +73,17 @@ describe('MotionTracker course window', () => {
     expect(rs[12].heading).toBeCloseTo(90, 0)
   })
 
+  it('on foot, goes by the movement and not by the way the phone points', () => {
+    const m = new MotionTracker()
+    const step = (metres: number, s: number, heading: number) =>
+      m.update({ lat: metres / mPerDegLat, lon: 0, t: s * 1000, accuracy: 5, speed: 1.4, heading }, true)
+    expect(step(0, 0, 10).heading).toBe(10) // nothing better yet
+    let r = step(1.4, 1, 180)
+    expect(r.heading).toBe(10) // not enough movement to say otherwise
+    for (let s = 2; s <= 20; s++) r = step(1.4 * s, s, 180)
+    expect(Math.min(r.heading!, 360 - r.heading!)).toBeLessThan(1)
+  })
+
   it('ignores anchors older than the window', () => {
     const m = new MotionTracker({ alpha: 1, minSpeed: 0, courseWindowMs: 5000 })
     m.update({ lat: 0, lon: 0, t: 0 })

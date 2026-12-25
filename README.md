@@ -6,7 +6,7 @@ The full plan is at `~/.claude/plans/i-want-to-create-functional-marble-*.md`.
 
 ## Current state: Phase 3, speed, limits, turn-by-turn and map
 
-![The glasses during a drive: the map on the left, the next turn at the top right, arrival time, speed limit and speed at the bottom right](docs/images/glasses-drive.jpg)
+![The glasses during a drive in Riga: the map on the left, the next turn at the top right, arrival time, speed limit and speed at the bottom right](docs/images/glasses-drive.jpg)
 
 The middle stays empty, so the road is clear. Messages and the debug line appear there only when needed.
 
@@ -20,9 +20,26 @@ On the phone, you pick the destination and route, then follow the trip:
 
 <sub>The screens are from the simulator and a browser, with simulated GPS. The glasses display is laid over photos to show roughly how it looks when worn.</sub>
 
+### Touch controls
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/touch-normal.jpg" alt="The usual view during a trip"><br><b>During a trip</b><br>Before touching anything.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-tap.jpg" alt="The same view in miles"><br><b>Tap</b><br>Switches between km/h and mph, for speed, limit and distances.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/touch-long-press.jpg" alt="The debug line in the middle"><br><b>Long-press</b><br>Shows or hides the debug line: GPS, limit source, distance off the route and map timing.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-menu.jpg" alt="The menu over the map"><br><b>Open the context menu</b><br>End the trip, switch route or save this spot. Without a trip, it lists your saved places.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/images/touch-menu-scroll.jpg" alt="The second menu item highlighted"><br><b>Scroll in the menu</b><br>Moves to the next item. The chosen one is brighter.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-double-tap.jpg" alt="An empty display"><br><b>Double-tap</b><br>Exits Atlas and clears the display. The glasses may ask first.</td>
+  </tr>
+</table>
+
 ### Trips
 
-![The glasses during a walk: the route ahead on the map, the next turn and the walking speed](docs/images/glasses-walk.jpg)
+![The glasses during a walk at the Eibsee: the route ahead on the map, the next turn and the walking speed](docs/images/glasses-walk.jpg)
 
 - **Start from the phone:** search for an address or place (or type `lat, lon`), or tap Home, Office or a saved place. The map shows the routes; choose one, and car, bike, walking or transit, then press **Go**. The glasses start at the same moment.
 - **Home and Office:** the first tap asks for the address. The pencil changes it later; so does press and hold, or Settings. Saving closes the sheet and shows the address that was found.
@@ -41,7 +58,7 @@ On the phone, you pick the destination and route, then follow the trip:
 
 Trains, metro, buses, light rail and ferries, with data from Transport for NSW (TfNSW).
 
-![The glasses during a train ride: the line, the stops left and where to get off](docs/images/glasses-transit.jpg)
+![The glasses on a Sydney train: 3 stops left, get off at Circular Quay](docs/images/glasses-transit.jpg)
 
 - **Plan:** choose **Transit** on the phone. It lists up to 4 journeys leaving now, with lines, platforms, stops and times, and suggests the one that arrives first. A saved place started from the glasses takes that one.
 - **On the glasses:** walking directions to the stop, then the line and the minutes left, then the stops left and where to get off, then the next ride. `Next stop` means get off there.
@@ -84,8 +101,6 @@ Your position and destination go to the relay and on to TfNSW. The relay doesn't
 - The debug line shows how long the last frame took (`map 120ms`).
 - `?mapms=1000` sets the shortest time between frames.
 - The defaults are in `MAP_TIMING` (`src/map/frame-throttle.ts`). Road brightness and width are in `ROAD_STYLES` (`src/map/map-image.ts`).
-
-**Glasses controls:** tap switches mph and km/h, long-press shows the debug line, double-tap exits.
 
 ### Mapbox token
 

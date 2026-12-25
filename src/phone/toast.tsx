@@ -1,5 +1,3 @@
-// A short message over the sheet, with one thing to do about it.
-
 import { useEffect } from 'preact/hooks'
 import { Glass } from './glass'
 

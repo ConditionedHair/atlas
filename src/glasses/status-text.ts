@@ -1,5 +1,3 @@
-// The text lines of the HUD (road box and debug line), as plain functions.
-
 import {
 	arrivalTime,
 	clipLine,
@@ -24,11 +22,9 @@ export type TripState = Pick<
 	'state' | 'destination' | 'stops' | 'progress' | 'error'
 >
 
-/** Where the current leg ends: the next stop, or the destination. */
 const nextPointName = ({ stops, destination }: TripState): string =>
 	clipLine(stops[0]?.name ?? destination?.name ?? '')
 
-/** No trip: the current street and compass heading. */
 export function cruiseText({ hasFix, heading, road }: CruiseState): string {
 	if (!hasFix) return 'Waiting for GPS…'
 	const direction =
@@ -36,7 +32,6 @@ export function cruiseText({ hasFix, heading, road }: CruiseState): string {
 	return [clipLine(road ?? ''), direction].filter(Boolean).join('\n')
 }
 
-/** The trip in words, for the phone page. */
 export function roadText(
 	trip: TripState,
 	cruise: CruiseState,
@@ -71,7 +66,6 @@ export function roadText(
 	}
 }
 
-/** What the glasses add in words: only what the panels can't show. */
 export function messageText(
 	trip: TripState,
 	cruise: CruiseState,
@@ -103,16 +97,13 @@ const MAP_TEXT: Record<TileStatus, string> = {
 
 export interface MapState {
 	status: TileStatus
-	/** how long the last map frame took on the link */
 	frameMs: number | null
 }
 
 export interface DebugState {
 	fix: Fix | null
-	/** where the shown limit comes from */
 	limitSource: 'forced' | 'route' | 'matching'
 	limit: LimitSnapshot
-	/** metres from the route, or null without one */
 	routeOffset: number | null
 	map: MapState
 	fake: boolean

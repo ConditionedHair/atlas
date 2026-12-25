@@ -1,5 +1,3 @@
-// Turns raw Even Hub events into the gestures the app cares about.
-
 import { OsEventTypeList, type EvenHubEvent } from '@evenrealities/even_hub_sdk'
 
 export type Gesture = 'tap' | 'double-tap' | 'long-press'
@@ -8,10 +6,9 @@ function eventTypeOf(envelope?: {
 	eventType?: OsEventTypeList
 }): OsEventTypeList | null {
 	if (!envelope) return null
-	return envelope.eventType ?? OsEventTypeList.CLICK_EVENT // CLICK (0) is omitted on the wire
+	return envelope.eventType ?? OsEventTypeList.CLICK_EVENT
 }
 
-/** The gesture in an event, or null for anything else. */
 export function gestureOf(event: EvenHubEvent): Gesture | null {
 	switch (eventTypeOf(event.sysEvent) ?? eventTypeOf(event.textEvent)) {
 		case OsEventTypeList.CLICK_EVENT:

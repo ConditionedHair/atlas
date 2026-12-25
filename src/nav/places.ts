@@ -1,9 +1,3 @@
-// Destinations: saved places and Mapbox Search Box lookup.
-//
-// Mapbox allows Search Box results for temporary use only, so a saved place
-// keeps what the user gave us (typed text, pasted coordinates or a GPS spot)
-// and typed addresses are looked up again when a trip starts.
-
 import { asArray, asObject, asString, isFiniteNumber } from '../json'
 import type { LatLon } from '../location/geo'
 import type { Destination } from './directions'
@@ -13,17 +7,14 @@ export type PlaceRole = 'home' | 'office'
 interface PlaceBase {
 	id: string
 	name: string
-	/** set for the Home and Office shortcuts */
 	role?: PlaceRole
 }
 
-/** Kept as the address the user typed. */
 interface AddressPlace extends PlaceBase {
 	query: string
 	at?: undefined
 }
 
-/** Kept as the user's own coordinates (GPS spot or pasted). */
 interface PinnedPlace extends PlaceBase {
 	at: LatLon
 	query?: undefined
@@ -35,7 +26,6 @@ export interface SearchResult extends Destination {
 	address: string
 }
 
-/** "40.758, -73.985" → coordinates; null if it isn't a coordinate pair. */
 export function parseLatLon(text: string): LatLon | null {
 	const match = text
 		.trim()
@@ -86,7 +76,6 @@ const ROLES: PlaceRole[] = ['home', 'office']
 export const placeFor = (places: Place[], role: PlaceRole): Place | undefined =>
 	places.find((place) => place.role === role)
 
-/** Places saved as "Home" or "Office" before those were shortcuts become them. */
 function adoptRoles(places: Place[]): Place[] {
 	return ROLES.reduce((list, role) => {
 		if (placeFor(list, role)) return list
@@ -99,7 +88,6 @@ function adoptRoles(places: Place[]): Place[] {
 	}, places)
 }
 
-/** Adds a Home or Office, replacing the one there was. */
 export const withRole = (
 	places: Place[],
 	role: PlaceRole,
@@ -109,7 +97,6 @@ export const withRole = (
 	{ ...place, role }
 ]
 
-/** Home, Office, then the rest as saved. */
 export const sortPlaces = (places: Place[]): Place[] => [
 	...ROLES.flatMap((role) => placeFor(places, role) ?? []),
 	...places.filter((place) => !place.role)
@@ -151,7 +138,6 @@ export function parseSearch(json: unknown): SearchResult[] {
 	})
 }
 
-/** Throws with a readable message when the lookup can't be done. */
 export async function search(
 	query: string,
 	near: LatLon | null,

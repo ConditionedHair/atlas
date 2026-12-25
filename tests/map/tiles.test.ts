@@ -24,7 +24,6 @@ function response(
 	return new Response(status === 200 ? body : '{"message":"x"}', { status })
 }
 
-/** Lets started requests finish. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
 describe('buildTileUrl', () => {
@@ -96,7 +95,7 @@ describe('TileStore', () => {
 	it('fetches a tile once and then serves it from memory', async () => {
 		const { store, fetchFn, onLoad } = setup()
 		expect(store.load([tile(1)], 0)).toEqual([])
-		store.load([tile(1)], 10) // still in flight
+		store.load([tile(1)], 10)
 		await settle()
 		expect(onLoad).toHaveBeenCalledTimes(1)
 		expect(store.load([tile(1)], 1000)).toMatchObject([{ key: '14/1/5' }])
@@ -117,7 +116,7 @@ describe('TileStore', () => {
 			store.load([tile(x)], x)
 			await settle()
 		}
-		store.load([tile(0)], 100) // used again, so tile 1 is now the oldest
+		store.load([tile(0)], 100)
 		store.load([tile(500)], 101)
 		await settle()
 		fetchFn.mockClear()
@@ -151,10 +150,10 @@ describe('TileStore', () => {
 		store.load([tile(1), tile(2)], 0)
 		await settle()
 		expect(store.status).toBe(status)
-		expect(onLoad).toHaveBeenCalledTimes(2) // so the reason can be shown
+		expect(onLoad).toHaveBeenCalledTimes(2)
 		fetchFn.mockClear()
 		store.load([tile(1)], 4_000)
-		expect(fetchFn).not.toHaveBeenCalled() // parallel failures count as one: still the first 5 s
+		expect(fetchFn).not.toHaveBeenCalled()
 		fetchFn.mockImplementation(async () => response(200))
 		store.load([tile(1)], 5_000)
 		await settle()

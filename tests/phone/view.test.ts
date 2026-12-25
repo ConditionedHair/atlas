@@ -58,7 +58,7 @@ describe('phoneView', () => {
 			distance: '500 m',
 			street: 'Second Ave'
 		}
-		const now = new Date(2026, 0, 1, 9, 5).getTime() // 3 min left
+		const now = new Date(2026, 0, 1, 9, 5).getTime()
 		const view = phoneView(
 			state({ navigator, turn, road: 'Second Ave\n3 min' }),
 			now

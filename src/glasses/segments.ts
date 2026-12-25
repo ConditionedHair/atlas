@@ -1,6 +1,3 @@
-// Numbers in the style of a segment display: thin, and easy to read at a glance.
-
-/** Segments: top, top right, bottom right, bottom, bottom left, top left, middle. */
 const SEGMENTS: Record<string, string> = {
 	'0': 'abcdef',
 	'1': 'bc',
@@ -27,7 +24,6 @@ export function segmentWidth(text: string, height: number): number {
 	)
 }
 
-/** Draws digits, '.' and '-' in the current stroke and fill colour, with the top left at (x, y). */
 export function drawSegments(
 	ctx: CanvasRenderingContext2D,
 	text: string,
@@ -48,7 +44,7 @@ export function drawSegments(
 		} else {
 			const [x0, x1] = [left + inset, left + width - inset]
 			const [y0, y1, y2] = [y + inset, y + height / 2, y + height - inset]
-			const cut = thickness * 0.65 // keeps the segments apart
+			const cut = thickness * 0.65
 			const notch = thickness * 0.12
 			const lines: Record<string, [number, number, number, number]> = {
 				a: [x0 + cut, y0, x1 - cut, y0],

@@ -1,5 +1,3 @@
-// The trip state machine: get a route, follow it past its stops, reroute, arrive.
-
 import { haversine, type LatLon } from '../location/geo'
 import type { Fix, Motion } from '../location/motion'
 import {
@@ -10,7 +8,6 @@ import {
 } from './directions'
 import { RouteTracker, type Progress } from './progress'
 
-/** `waiting` = needs a first GPS fix or a retry; `failed` = won't retry by itself. */
 export type NavState =
 	| 'idle'
 	| 'waiting'
@@ -22,7 +19,6 @@ export type NavState =
 
 export const NAV_TIMING = {
 	minRerouteGapMs: 5_000,
-	/** a reroute from the same place would return the same route */
 	minRerouteMove: 30,
 	maxBackoffMs: 60_000,
 	arrivedShowMs: 20_000
@@ -30,28 +26,21 @@ export const NAV_TIMING = {
 
 export class Navigator {
 	state: NavState = 'idle'
-	/** intermediate stops still ahead */
 	stops: Destination[] = []
 	destination: Destination | null = null
 	routes: Route[] = []
 	chosen = 0
-	/** why the last request failed, for display */
 	error = ''
 	profile: Profile = 'driving-traffic'
-	/** called at each intermediate stop, e.g. ("Cafe", 1, 2) for the first of two */
 	onStop: (name: string, number: number, total: number) => void = () => {}
-	/** called when edited points can't be routed and the old ones are back */
 	onEditRejected: () => void = () => {}
 	private stopsDone = 0
 	private tracker: RouteTracker | null = null
-	/** the points `routes` were requested for */
 	private routePoints: Destination[] = []
-	/** the points changed and the route doesn't match them yet */
 	private stale = false
 	private pointsBeforeEdit: Destination[] | null = null
 	private fix: Fix | null = null
 	private motion: Motion = { speed: 0, heading: null }
-	/** bumped whenever a response still on its way must be ignored */
 	private trip = 0
 	private inFlight = false
 	private failures = 0
@@ -73,12 +62,10 @@ export class Navigator {
 		return this.tracker?.route ?? null
 	}
 
-	/** A trip is set, whatever state it is in. */
 	get active(): boolean {
 		return this.state !== 'idle'
 	}
 
-	/** Everything still ahead: the stops, then the destination. */
 	get points(): Destination[] {
 		return this.destination ? [...this.stops, this.destination] : []
 	}
@@ -88,7 +75,6 @@ export class Navigator {
 		this.destination = points.at(-1) ?? null
 	}
 
-	/** `ready` holds routes already fetched from here for these points. */
 	async start(
 		points: Destination[],
 		ready?: { routes: Route[]; chosen: number },
@@ -111,7 +97,6 @@ export class Navigator {
 		if (this.fix) await this.request(now)
 	}
 
-	/** Changes the points of a running trip. The old route is followed until the new one is there. */
 	async setPoints(points: Destination[], now = Date.now()): Promise<void> {
 		if (
 			!this.active ||
@@ -155,7 +140,6 @@ export class Navigator {
 		this.error = ''
 	}
 
-	/** Drops a request on its way and marks the route as outdated. */
 	private requestAgain(): void {
 		this.trip++
 		this.inFlight = false
@@ -165,7 +149,6 @@ export class Navigator {
 		this.stale = true
 	}
 
-	/** Switch to one of the alternative routes. */
 	choose(index: number): void {
 		const route = this.routes[index]
 		if (!route) return
@@ -189,7 +172,7 @@ export class Navigator {
 				!this.stops.length &&
 				this.routePoints.at(-1) === this.destination
 			) {
-				this.trip++ // a reroute still in flight must not restart the trip
+				this.trip++
 				this.inFlight = false
 				this.state = 'arrived'
 				this.arrivedAt = now
@@ -227,10 +210,9 @@ export class Navigator {
 	private passStop(reached: Destination): void {
 		this.pointsBeforeEdit =
 			this.pointsBeforeEdit?.filter((point) => point !== reached) ?? null
-		if (!this.stops.includes(reached)) return // removed or moved to the end while the old route is followed
+		if (!this.stops.includes(reached)) return
 		this.stops = this.stops.filter((stop) => stop !== reached)
 		this.stopsDone++
-		// A route requested before this would lead back to the stop.
 		if (this.inFlight) this.requestAgain()
 		this.onStop(
 			reached.name,
@@ -254,7 +236,6 @@ export class Navigator {
 		this.lastRequest = { lat: fix.lat, lon: fix.lon, t: now }
 		if (!this.tracker) this.state = 'routing'
 		this.onChange()
-		// The heading only means something for a vehicle that is really moving.
 		const heading =
 			profile !== 'walking' && this.motion.speed > 3
 				? this.motion.heading
@@ -288,7 +269,6 @@ export class Navigator {
 				return this.onChange()
 			}
 		}
-		// Offline, rate limited or server error: keep any old route and try again.
 		this.failures++
 		this.retryAt =
 			now +

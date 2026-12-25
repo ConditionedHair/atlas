@@ -45,7 +45,6 @@ describe('Navigator', () => {
 		for (let i = 1; i <= 3; i++)
 			await nav.onFix(at(-60 * i, 300), go, 10_000 + i * 1000)
 		expect(fetchFn).toHaveBeenCalledTimes(2)
-		// The new route still isn't near us: no request until the gap has passed.
 		for (let i = 1; i <= 4; i++)
 			await nav.onFix(at(-180 - 10 * i, 300), go, 13_000 + i * 1000)
 		expect(nav.state).toBe('rerouting')
@@ -120,7 +119,6 @@ describe('Navigator with stops', () => {
 			status: 200,
 			json: async () => body
 		}) as unknown as Response
-	/** Answers by the number of points; `fail` replaces the answer. */
 	const make = () => {
 		const net: { fail: (() => Response) | null } = { fail: null }
 		const urls: string[] = []
@@ -168,7 +166,7 @@ describe('Navigator with stops', () => {
 		expect(nav.route?.stops).toEqual([])
 		net.fail = null
 		await nav.onFix(at(0, 100), go, 2000)
-		expect(nav.route?.stops).toEqual([]) // still backing off
+		expect(nav.route?.stops).toEqual([])
 		await nav.onFix(at(0, 200), go, 7000)
 		expect(nav.route?.stops).toHaveLength(1)
 		expect(nav.error).toBe('')
@@ -203,7 +201,7 @@ describe('Navigator with stops', () => {
 		await nav.onFix(at(0, 990), go, 1500)
 		await edit
 		expect(nav.points).not.toContain(cafe)
-		expect(decodeURIComponent(urls.at(-1) ?? '').split(';')).toHaveLength(3) // from here, Extra, Home
+		expect(decodeURIComponent(urls.at(-1) ?? '').split(';')).toHaveLength(3)
 	})
 	it('uses routes that were already fetched', async () => {
 		const { nav, urls } = make()

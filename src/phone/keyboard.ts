@@ -1,13 +1,8 @@
-// How much of the page the on-screen keyboard hides. iPhones don't shrink the
-// page for it: they lay the keyboard on top and may scroll the page as well.
-
 import type { RefObject } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 
 export interface Hidden {
-	/** px at the bottom, under the keyboard */
 	bottom: number
-	/** px at the top, scrolled out of view */
 	top: number
 }
 
@@ -16,7 +11,6 @@ interface Span {
 	bottom: number
 }
 
-/** `page` and `visible` in the same coordinates. */
 export function hiddenPart(page: Span, visible: Span): Hidden {
 	return {
 		bottom: Math.max(0, Math.round(page.bottom - visible.bottom)),
@@ -24,7 +18,6 @@ export function hiddenPart(page: Span, visible: Span): Hidden {
 	}
 }
 
-/** Smaller gaps are browser bars, not a keyboard. */
 export const isKeyboard = ({ bottom }: Hidden): boolean => bottom > 100
 
 export function useKeyboard(page: RefObject<HTMLElement | null>): Hidden {
@@ -53,9 +46,7 @@ export function useKeyboard(page: RefObject<HTMLElement | null>): Hidden {
 
 	const open = isKeyboard(hidden)
 	useEffect(() => {
-		// Forms further down a sheet: bring the field into what is left of it.
 		if (open) document.activeElement?.scrollIntoView({ block: 'nearest' })
-		// iOS can leave the page scrolled after the keyboard closes.
 		else window.scrollTo(0, 0)
 	}, [open])
 	return hidden

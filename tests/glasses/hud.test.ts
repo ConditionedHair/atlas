@@ -16,7 +16,7 @@ describe('hudModel', () => {
 			20,
 			{ kind: 'limit', value: 50, unit: 'km/h' },
 			'mph'
-		) // 45 mph in a 30
+		)
 		expect(m).toEqual({
 			speed: '45',
 			unit: 'mph',

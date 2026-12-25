@@ -1,5 +1,3 @@
-// The trip being looked at on the phone, before Go. The glasses don't see it.
-
 import type { LatLon } from '../location/geo'
 import {
 	fetchRoutes,
@@ -9,7 +7,6 @@ import {
 	type RouteError
 } from './directions'
 
-/** `waiting` = no position to start from yet */
 export type PlanState = 'idle' | 'waiting' | 'loading' | 'ready' | 'failed'
 
 const ERROR_TEXT: Record<RouteError, string> = {
@@ -25,7 +22,6 @@ export class TripPlanner {
 	routes: Route[] = []
 	chosen = 0
 	error = ''
-	/** bumped by every change, so a slow reply can't replace a newer plan */
 	private version = 0
 
 	constructor(

@@ -1,24 +1,13 @@
-// Draws the glass below the panels into the map itself: blurred and tinted dark
-// like Apple's, bending the map a little at the edge, with a hairline of light.
-// iPhones can't bend what is behind an element, and copying the map out of its
-// canvas costs 70 ms a frame.
-
 import type { CustomLayerInterface } from 'mapbox-gl'
 
-/** In CSS px. */
 export interface LensShape {
-	/** corner radius */
 	radius: number
-	/** width of the edge that bends the map */
 	rim: number
-	/** how far inside the panel the outermost edge looks */
 	refraction: number
-	/** how much of the tint covers the map, 0 to 1 */
 	tint: number
 }
 
 const BLUR_RADIUS = 7
-/** The blurred map needs few pixels: one for this many CSS px. */
 const BLUR_PIXEL = 2
 
 const VERTEX = `#version 300 es
@@ -26,7 +15,6 @@ void main() {
   gl_Position = vec4(vec2(gl_VertexID % 2, gl_VertexID / 2) * 2.0 - 1.0, 0, 1);
 }`
 
-/** The whole map, blurred. */
 const BLUR = `#version 300 es
 precision highp float;
 uniform sampler2D map;
@@ -47,7 +35,6 @@ void main() {
   color = vec4(clamp(mix(vec3(grey), seen, 1.5), 0.0, 1.0), 1); // glass makes colours richer
 }`
 
-/** One panel, in CSS px from the bottom left, as WebGL counts. */
 const GLASS = `#version 300 es
 precision highp float;
 uniform sampler2D map;
@@ -84,7 +71,6 @@ void main() {
 const lenses = new Map<HTMLElement, LensShape>()
 let requestFrame: () => void = () => {}
 
-/** Adds the panel's lens, or tells that it may have moved. */
 export function setLens(panel: HTMLElement, shape: LensShape): void {
 	lenses.set(panel, shape)
 	requestFrame()
@@ -115,7 +101,6 @@ function link(gl: Gl, fragment: string): WebGLProgram {
 	return program
 }
 
-/** A picture to draw into and read from. */
 function createTarget(gl: Gl, mipmaps: boolean) {
 	const texture = gl.createTexture()
 	const framebuffer = gl.createFramebuffer()
@@ -231,7 +216,6 @@ function createPainter(gl: Gl) {
 			BLUR_RADIUS / mapBox.width,
 			BLUR_RADIUS / mapBox.height
 		)
-		// Texels about as wide as the gaps between the samples.
 		gl.uniform1f(inBlur.lod, Math.log2((BLUR_RADIUS * 0.75 * scale) / 2))
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 
@@ -268,7 +252,6 @@ function createPainter(gl: Gl) {
 	}
 }
 
-/** The top layer of the map. Without it the panels are plain frosted glass (phone-page.css). */
 export function createLensLayer(): CustomLayerInterface {
 	let paint: ((map: HTMLCanvasElement) => void) | null = null
 	return {

@@ -1,6 +1,3 @@
-// The glass panels. The map draws the glass itself (lens.ts); this places it
-// and holds what is on it.
-
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef } from 'preact/hooks'
 import { removeLens, setLens, type LensShape } from './lens'
@@ -26,7 +23,6 @@ export function Glass({
 }: GlassProps) {
 	const shape = SIZES[size]
 	const panel = useRef<HTMLDivElement>(null)
-	// Every time the page is drawn: the panel may have moved.
 	useEffect(() => {
 		if (panel.current) setLens(panel.current, shape)
 	})

@@ -1,5 +1,3 @@
-// Turns the app's state into what the phone page shows.
-
 import { formatClock, formatDistance, formatDuration } from '../format'
 import type { HudModel } from '../glasses/hud'
 import type { TurnModel } from '../glasses/turn'
@@ -19,9 +17,7 @@ import type { Banner, Mode, PhoneView, TransitView } from './types'
 export interface PhoneState {
 	hud: HudModel
 	turn: TurnModel
-	/** the glasses' road box */
 	road: string
-	/** `road` is a short-lived message */
 	notice: boolean
 	debug: string
 	units: Units
@@ -37,7 +33,6 @@ export interface PhoneState {
 	transitPlanner: TransitPlanner
 }
 
-/** The same text as on the glasses, so both always say the same thing. */
 function bannerFor(
 	{ turn, road, notice, live, transit }: PhoneState,
 	mode: Mode
@@ -129,7 +124,6 @@ function transitView(
 	}
 }
 
-/** A plan or a trip by public transport. */
 function transitPhoneView(state: PhoneState, now: number): PhoneView {
 	const { transit: trip, transitPlanner: planner } = state
 	const mode: Mode = trip.active ? 'trip' : 'plan'

@@ -1,17 +1,12 @@
-/* Apple's dark design: glass panels float over the night map, and what lies on
-   them uses the system's fills, colours and text sizes. Blue acts, green goes
-   (Go and the route), red ends. */
 main {
 	--text: #fff;
-	--dim: rgb(
-		235 235 245 / 68%
-	); /* secondary label, a little stronger as it lies on glass */
+	--dim: rgb(235 235 245 / 68%);
 	--faint: rgb(235 235 245 / 30%);
 	--fill: rgb(118 118 128 / 24%);
 	--fill-strong: rgb(118 118 128 / 40%);
 	--separator: rgb(235 235 245 / 14%);
 	--blue: #0a84ff;
-	--blue-text: #4da3ff; /* readable on glass */
+	--blue-text: #4da3ff;
 	--green: #30d158;
 	--on-green: #00230b;
 	--red: #ff453a;
@@ -82,7 +77,6 @@ main small {
 	white-space: nowrap;
 }
 
-/* The map draws the glass (lens.ts). Until it has, the panels are frosted. */
 .glass {
 	-webkit-backdrop-filter: blur(20px) saturate(180%);
 	backdrop-filter: blur(20px) saturate(180%);
@@ -100,7 +94,6 @@ main small {
 	background: none;
 	box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
 }
-/* The position and the pins lie on top of the map, so its glass can't blur them. */
 .glass[data-lens]::before {
 	--soft: transparent, #000 24px, #000 calc(100% - 24px), transparent;
 	-webkit-backdrop-filter: blur(8px);
@@ -140,14 +133,11 @@ main small {
 	stroke: none;
 }
 
-/* Map */
-/* Isolated, so that its logo and pins stay below the panels. */
 .map-pane {
 	inset: 0;
 	isolation: isolate;
 	position: absolute;
 }
-/* Mapbox's own styles set the position, so this is sized, not placed. */
 .map {
 	height: 100%;
 	width: 100%;
@@ -180,7 +170,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	height: 24px;
 	width: 24px;
 }
-/* over the boarding markers and pins */
 .map .puck {
 	z-index: 1;
 }
@@ -221,7 +210,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	box-sizing: border-box;
 }
 
-/* Near Sydney's own colours, adjusted so that white icons and the lines on the dark sheet can be seen. */
 .mode-train {
 	--mode: #d96a00;
 }
@@ -244,7 +232,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	--mode: #636366;
 }
 
-/* Its icon lies on the stop: map-view.ts knows the middle of it. */
 .map-ride {
 	align-items: center;
 	background: var(--mode);
@@ -272,7 +259,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	white-space: nowrap;
 }
 
-/* Over the map */
 .top {
 	left: 12px;
 	pointer-events: none;
@@ -396,7 +382,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	padding: 0 12px;
 }
 
-/* Sheet: floats, its corners follow the screen's. It sits on the keyboard when that is open. */
 .sheet {
 	bottom: calc(8px + var(--keyboard));
 	display: flex;
@@ -427,7 +412,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 .sheet-content > * {
 	flex: none;
 }
-/* 5 px to see, 44 px to hit: it reaches over the sheet's edge into the first row's margin. */
 .sheet .grabber {
 	flex: none;
 	height: 20px;
@@ -457,7 +441,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 .sheet.collapsed .sheet-header {
 	margin-bottom: 0;
 }
-/* Only the suggestions scroll: the search bar always stays in view. */
 .sheet-content:has(.picker-body) {
 	overflow: hidden;
 }
@@ -478,7 +461,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 .typing .sheet-content {
 	padding-bottom: 16px;
 }
-/* Full height while searching, so the search bar doesn't move as suggestions come and go. */
 .typing .sheet:has(.search :focus) {
 	height: 100%;
 }
@@ -530,7 +512,6 @@ main:has(.toast) :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
 	stroke-width: 2.4;
 	width: 18px;
 }
-/* 30 px to see, 44 px to hit */
 .sheet-header .round {
 	background: radial-gradient(
 		circle,
@@ -660,7 +641,6 @@ main input {
 	line-height: 20px;
 	max-width: 100%;
 }
-/* 24 px to see, 44 px to hit, mostly beside the icon */
 .sheet .edit {
 	display: grid;
 	height: 44px;
@@ -686,7 +666,6 @@ main input {
 	width: 13px;
 }
 
-/* Grouped lists; the lines start where the text does. */
 .list,
 .group,
 .itinerary,
@@ -774,7 +753,7 @@ main input {
 	content: '';
 	inset: -8px 0;
 	position: absolute;
-} /* 44 px to hit */
+}
 .segments button[aria-pressed='true'] {
 	background: #636366;
 	box-shadow: 0 2px 6px rgb(0 0 0 / 20%);
@@ -881,7 +860,6 @@ main input {
 	height: 18px;
 	width: 18px;
 }
-/* The line on to the next step, dotted for a walk. */
 .journey-parts li:not(:last-child)::before {
 	background: var(--mode);
 	border-radius: 2px;
@@ -953,7 +931,7 @@ main input {
 .sheet .group ~ .buttons .primary {
 	background: var(--blue);
 	color: #fff;
-} /* saves, doesn't go */
+}
 .sheet .danger {
 	background: rgb(255 69 58 / 24%);
 	color: var(--red-text);

@@ -1,7 +1,3 @@
-// A running public transport trip: finds a journey, follows it, keeps its times
-// up to date, and offers others. It never switches by itself. Outdoor walks are
-// guided by a walking Navigator, like any other walk.
-
 import type { LatLon } from '../location/geo'
 import type { Fix, Motion } from '../location/motion'
 import type { Destination } from '../nav/directions'
@@ -17,40 +13,33 @@ import { TransitFollower, type TransitStatus } from './follower'
 import { best, earliestArrival, isRide, type Journey } from './journey'
 import { mergeTimes, refreshRequest } from './refresh'
 
-/** `waiting` = needs a first GPS fix or a retry; `failed` = won't retry by itself. */
 export type TripState =
 	'idle' | 'waiting' | 'loading' | 'running' | 'arrived' | 'failed'
 
 export const TRANSIT_TIMING = {
 	refreshMs: 60_000,
 	retryMs: 15_000,
-	/** shorter walks get no turns */
 	guidedWalkMetres: 100,
 	arrivedShowMs: 20_000
 }
 
-/** Worth trying again without the user doing anything. */
 const RETRY: TransitError[] = ['offline', 'relay', 'limit']
 
 export class TransitTrip {
 	state: TripState = 'idle'
 	destination: Destination | null = null
 	status: TransitStatus | null = null
-	/** other journeys the user asked for */
 	options: Journey[] = []
-	/** why the last request failed, for display */
 	error = ''
 	readonly walk: Navigator
 	private follower: TransitFollower | null = null
 	private fix: Fix | null = null
 	private fixAt = 0
 	private motion: Motion = { speed: 0, heading: null }
-	/** bumped whenever a reply still on its way must be ignored */
 	private trip = 0
 	private refreshing = false
 	private nextRequestAt = 0
 	private arrivedAt = 0
-	/** the leg the walking Navigator guides */
 	private guidedLeg = -1
 
 	constructor(
@@ -63,7 +52,6 @@ export class TransitTrip {
 		this.walk.profile = 'walking'
 	}
 
-	/** A trip is set, whatever state it is in. */
 	get active(): boolean {
 		return this.state !== 'idle'
 	}
@@ -76,7 +64,6 @@ export class TransitTrip {
 		return this.follower?.ridePath ?? null
 	}
 
-	/** On a vehicle or waiting for one: the road's speed limit means nothing. */
 	get riding(): boolean {
 		return (
 			this.state === 'running' &&
@@ -85,7 +72,6 @@ export class TransitTrip {
 		)
 	}
 
-	/** `ready` is a journey already chosen on the phone. */
 	async start(
 		destination: Destination,
 		ready?: Journey,
@@ -126,7 +112,6 @@ export class TransitTrip {
 		await this.tick(now)
 	}
 
-	/** Call this every second: in a tunnel there are no fixes. */
 	async tick(now = Date.now()): Promise<void> {
 		if (this.state === 'arrived') {
 			if (now - this.arrivedAt > TRANSIT_TIMING.arrivedShowMs) this.stop()
@@ -142,7 +127,6 @@ export class TransitTrip {
 			heading: this.motion.heading,
 			now
 		})
-		// The directions lead to the destination itself, TfNSW only to an address near it.
 		if (
 			this.walk.state === 'arrived' &&
 			this.guidedLeg === this.follower.journey.legs.length - 1
@@ -171,7 +155,6 @@ export class TransitTrip {
 		this.onChange()
 	}
 
-	/** Looks for other journeys from here. The running one goes on until the user picks. */
 	async newOptions(now = Date.now()): Promise<void> {
 		const from = this.optionsFrom(now)
 		if (this.state !== 'running' || !from || !this.destination) return
@@ -188,7 +171,6 @@ export class TransitTrip {
 		this.onChange()
 	}
 
-	/** Switches to one of `options`. */
 	choose(index: number, now = Date.now()): void {
 		const journey = this.options[index]
 		if (!journey) return
@@ -196,7 +178,6 @@ export class TransitTrip {
 		this.follow(journey, now)
 	}
 
-	/** On a vehicle, we can only get off at the next stop. */
 	private optionsFrom(now: number): Omit<TripRequest, 'to'> | null {
 		const { status, journey, fix } = this
 		const leg = status && journey?.legs[status.legIndex]
@@ -216,8 +197,6 @@ export class TransitTrip {
 		}
 		return fix ? { from: fix as LatLon } : null
 	}
-
-	// ── requests ───────────────────────────────────────────────────────
 
 	private async find(now: number): Promise<void> {
 		if (!this.fix || !this.destination) return
@@ -249,7 +228,6 @@ export class TransitTrip {
 			status.legIndex,
 			destination
 		)
-		// The reply may continue with another ride than ours; then ask for that one too.
 		for (let attempts = 0; request && attempts < 2; attempts++) {
 			const { journeys, error } = await fetchJourneys(
 				request,
@@ -278,8 +256,6 @@ export class TransitTrip {
 		this.refreshing = false
 		this.onChange()
 	}
-
-	// ── following ──────────────────────────────────────────────────────
 
 	private follow(journey: Journey, now: number): void {
 		this.follower = new TransitFollower(journey, now)

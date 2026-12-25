@@ -84,7 +84,7 @@ describe('MapPanel', () => {
 		strip.frame(input(), 0)
 		await settle()
 		fetchFn.mockRejectedValue(new TypeError('Failed to fetch'))
-		const edge = { lat: 0.005, lon: 0.0215 } // the next tile east comes into view
+		const edge = { lat: 0.005, lon: 0.0215 }
 		strip.frame(input({ position: edge }), 1)
 		await settle()
 		expect(strip.status).toBe('offline')

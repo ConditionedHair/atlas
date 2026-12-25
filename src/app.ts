@@ -1,10 +1,3 @@
-// Atlas: speed + limit HUD, turn-by-turn navigation and a map, on the glasses and the phone.
-//
-// Glasses input: tap = mph/km·h, long-press = debug line, double-tap = exit,
-// context menu = start a saved trip, end it, skip a stop, switch route, or step
-// through a public transport trip.
-// URL flags for testing are described in config.ts.
-
 import {
 	waitForEvenAppBridge,
 	type AppLocation,
@@ -73,7 +66,6 @@ import {
 import { otherUnits, type Units } from './units'
 
 const RENDER_INTERVAL_MS = 1_000
-/** How often the map may move on; the frame throttle decides what is really sent. */
 const MAP_INTERVAL_MS = 100
 const NOTICE_MS = 4_000
 const STOP_NOTICE_MS = 8_000
@@ -105,14 +97,10 @@ class AtlasApp {
 	private places: Place[]
 	private showDebug = false
 	private lastFix: Fix | null = null
-	/** when `lastFix` arrived, by our own clock */
 	private lastFixAt = 0
 	private motion: Motion = { speed: 0, heading: null }
-	/** the heading to show: lined up with the road or path we are on */
 	private heading: number | null = null
-	/** short-lived message shown on the glasses, e.g. "Saved" */
 	private notice = { text: '', until: 0 }
-	/** bumped by every trip start or end, so a slow lookup can't override a newer choice */
 	private lookupId = 0
 	private ready = false
 	private rendering = false
@@ -127,9 +115,7 @@ class AtlasApp {
 	private readonly limits: SpeedLimitService
 	private readonly navigator: Navigator
 	private readonly map: MapPanel
-	/** the trip being previewed on the phone */
 	private readonly planner: TripPlanner
-	/** car, bike and walking trips use the navigator, public transport these two */
 	private travelMode: TravelMode
 	private readonly transit: TransitTrip
 	private readonly transitPlanner: TransitPlanner
@@ -219,7 +205,6 @@ class AtlasApp {
 			debug: ''
 		})
 		this.ready = true
-		// Keeps fix age and staleness current even if fixes stop arriving.
 		this.ticker = setInterval(() => {
 			void this.transit.tick()
 			void this.render()
@@ -235,8 +220,6 @@ class AtlasApp {
 		this.bridge.onEvenHubEvent((event) => this.onGlassesEvent(event))
 		if (this.config.destination) this.goOnFirstFix(this.config.destination)
 	}
-
-	// ── location ───────────────────────────────────────────────────────
 
 	private createLocationSource(): LocationSource {
 		const { fakeMode, detour, fakeStart } = this.config
@@ -274,7 +257,6 @@ class AtlasApp {
 		this.lastFixAt = Date.now()
 		const { speed, heading } = this.motion
 		const driving = this.drivingDetector.update(speed, this.lastFixAt)
-		// On rails or water the nearest road says nothing.
 		this.heading =
 			heading !== null && !this.transit.riding
 				? this.map.roadHeading(fix, heading, !driving)
@@ -298,12 +280,9 @@ class AtlasApp {
 			: null
 	}
 
-	/** For ranking lookups: a slightly old position beats none. */
 	private near(): LatLon | null {
 		return this.here() ?? this.lastPosition
 	}
-
-	// ── rendering ──────────────────────────────────────────────────────
 
 	private async render(): Promise<void> {
 		if (!this.ready || this.exiting || this.rendering) return
@@ -324,7 +303,6 @@ class AtlasApp {
 		}
 	}
 
-	/** Runs apart from `render`: the map must never hold up speed and turns. */
 	private updateMap(): void {
 		const pose = this.currentPose()
 		if (!this.ready || this.exiting || !pose) return
@@ -337,7 +315,6 @@ class AtlasApp {
 		)
 	}
 
-	/** The line being followed: a route, or the path of a ride. `active`: we are on our way along it. */
 	private guide(): {
 		route: Route | null
 		along: number
@@ -362,7 +339,6 @@ class AtlasApp {
 		}
 	}
 
-	/** Where we are right now, worked out from the last fix. */
 	private currentPose(): Pose | null {
 		if (!this.lastFix) return null
 		const { route, along, offset, active } = this.guide()
@@ -401,7 +377,6 @@ class AtlasApp {
 		renderPhonePage(this.root, view, this.phoneActions)
 	}
 
-	/** Shows a short-lived message on the glasses. */
 	private tell(text: string, durationMs = NOTICE_MS): void {
 		this.notice = { text, until: Date.now() + durationMs }
 		void this.render()
@@ -498,7 +473,6 @@ class AtlasApp {
 		}
 	}
 
-	/** A transit trip in words, or '' without one. A space keeps the box empty. */
 	private transitText(): string {
 		const { active, state, status, journey } = this.transit
 		if (!active) return ''
@@ -507,7 +481,6 @@ class AtlasApp {
 		return transitMessage(status, journey, Date.now()) || ' '
 	}
 
-	/** for the glasses */
 	private messageText(): string {
 		return (
 			this.currentNotice() ||
@@ -516,7 +489,6 @@ class AtlasApp {
 		)
 	}
 
-	/** for the phone page */
 	private roadText(): string {
 		return (
 			this.currentNotice() ||
@@ -540,9 +512,6 @@ class AtlasApp {
 		})
 	}
 
-	// ── speed limit ────────────────────────────────────────────────────
-
-	/** Following a driving route: its limits are used, so no Map Matching calls. */
 	private isOnDrivingRoute(): boolean {
 		return (
 			this.navigator.state === 'navigating' &&
@@ -557,8 +526,6 @@ class AtlasApp {
 			? (this.navigator.progress?.limit ?? UNKNOWN_LIMIT)
 			: this.limits.snapshot.limit
 	}
-
-	// ── trips and places ───────────────────────────────────────────────
 
 	private go(destination: Destination): void {
 		this.lookupId++
@@ -586,7 +553,6 @@ class AtlasApp {
 		else this.planner.choose(index)
 	}
 
-	/** The glasses list them in the menu, the phone in its sheet. */
 	private async askForOptions(): Promise<void> {
 		this.tell('Looking for options…', LOOKUP_NOTICE_MS)
 		await this.transit.newOptions()
@@ -625,9 +591,8 @@ class AtlasApp {
 		void this.render()
 	}
 
-	/** Changes the running trip, or the one being planned. */
 	private editPoints(edit: (points: Destination[]) => Destination[]): void {
-		if (this.travelMode === 'transit') return // one destination
+		if (this.travelMode === 'transit') return
 		const { navigator, planner } = this
 		const points = navigator.active ? navigator.points : planner.points
 		const edited = edit(points)
@@ -636,7 +601,6 @@ class AtlasApp {
 		else this.setPlan(edited)
 	}
 
-	/** Returns what brings the trip back, unless a new one was started since. */
 	private endTrip(): () => void {
 		if (this.transit.active) return this.endTransitTrip()
 		const { points, profile } = this.navigator
@@ -676,7 +640,6 @@ class AtlasApp {
 				this.token
 			)
 			if (lookupId !== this.lookupId) return
-			// Show which address was matched, so a wrong match is noticed.
 			if (destination.address)
 				this.tell(`${name}\n${clipLine(destination.address)}`)
 			else this.tell('', 0)
@@ -729,7 +692,6 @@ class AtlasApp {
 		const index = this.places.indexOf(place)
 		void this.setPlaces(this.places.filter((other) => other !== place))
 		return () => {
-			// Home may have been set again meanwhile.
 			if (
 				index < 0 ||
 				this.places.includes(place) ||
@@ -740,7 +702,6 @@ class AtlasApp {
 		}
 	}
 
-	/** Resolves to the address that was found, or '' for coordinates. */
 	private async addPlace(
 		name: string,
 		where: string,
@@ -751,7 +712,6 @@ class AtlasApp {
 			throw new Error('No GPS fix yet, so there is no spot to save.')
 		const place = makePlace(name, spot)
 		if (!place) throw new Error('Give the place a name.')
-		// Look an address up now, so a typo shows here and not at the start of a trip.
 		const found = place.query
 			? await resolvePlace(place, this.near(), this.token)
 			: null
@@ -779,8 +739,6 @@ class AtlasApp {
 			this.tell(clipLine(errorMessage(error, 'Could not save')))
 		}
 	}
-
-	// ── input ──────────────────────────────────────────────────────────
 
 	private onGlassesEvent(event: EvenHubEvent): void {
 		if (event.menuItemClickEvent)

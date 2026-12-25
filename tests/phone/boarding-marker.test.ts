@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { expect, it } from 'vitest'
 import { boardingMarker } from '../../src/phone/boarding-marker'
 

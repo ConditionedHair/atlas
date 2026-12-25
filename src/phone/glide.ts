@@ -1,18 +1,12 @@
-// Eases what the phone map shows towards where we are now. Run on every
-// screen frame, it hides the small correction each new GPS fix brings.
-
 import { angleDiff, haversine, type LatLon } from '../location/geo'
 
 export interface MapPose {
 	position: LatLon
-	/** degrees, or null until we have moved */
 	heading: number | null
 }
 
-/** Time to cover about two thirds of the way. */
 const POSITION_MS = 300
 const HEADING_MS = 250
-/** Further than this is a new place, not a movement. */
 const JUMP_METRES = 150
 
 const mix = (from: number, to: number, share: number): number =>
@@ -24,7 +18,6 @@ export function glide(
 	elapsedMs: number
 ): MapPose {
 	if (!shown || haversine(shown.position, target.position) > JUMP_METRES) {
-		// A GPS fix is a position too, with more in it: keep only what is shown.
 		const {
 			position: { lat, lon },
 			heading

@@ -1,5 +1,3 @@
-// Journeys from the TfNSW trip planner, as plain data.
-
 import {
 	asArray,
 	asObject,
@@ -9,19 +7,14 @@ import {
 } from '../json'
 import { haversine, type LatLon } from '../location/geo'
 
-/** ms since epoch */
 export interface ServiceTime {
 	planned: number
-	/** null when the service isn't being tracked */
 	live: number | null
 }
 
 export interface TransitStop extends LatLon {
-	/** without the platform */
 	name: string
-	/** "Platform 18", "Stand C", "Wharf 2, Side A" or '' */
 	platform: string
-	/** the same for all platforms of a station */
 	stationId: string
 	arrive: ServiceTime | null
 	depart: ServiceTime | null
@@ -37,7 +30,6 @@ export interface WalkLeg {
 	coords: LatLon[]
 	seconds: number
 	metres: number
-	/** between platforms or stands of one station */
 	inStation: boolean
 }
 
@@ -47,11 +39,9 @@ export interface RideLeg {
 	mode: RideMode
 	headsign: string
 	tripId: string
-	/** only where it stops, from boarding to getting off */
 	stops: TransitStop[]
 	coords: LatLon[]
 	cancelled: boolean
-	/** when TfNSW told us these times */
 	updatedAt: number
 }
 
@@ -59,7 +49,6 @@ export type Leg = WalkLeg | RideLeg
 
 export interface Journey {
 	legs: Leg[]
-	/** ms since epoch, with the first and last walk */
 	depart: number
 	arrive: number
 }
@@ -74,17 +63,14 @@ const MODES: Record<number, RideMode> = {
 	7: 'coach',
 	9: 'ferry'
 }
-/** for a change without a given time */
 const WALK_SPEED = 1.2
 
 export const isRide = (leg: Leg): leg is RideLeg => leg.kind === 'ride'
-/** The best known time: live if there is one. */
 export const best = (time: ServiceTime): number => time.live ?? time.planned
 export const departure = (ride: RideLeg): number => best(ride.stops[0].depart!)
 export const arrival = (ride: RideLeg): number =>
 	best(ride.stops.at(-1)!.arrive!)
 
-/** When the journey starts and ends with the times known now. */
 export function journeyTimes(
 	legs: Leg[],
 	fallback = 0
@@ -105,7 +91,6 @@ export function journeyTimes(
 	}
 }
 
-/** [] when there is nothing usable in it. */
 export function parseJourneys(json: unknown, now: number): Journey[] {
 	return asArray(asObject(json).journeys)
 		.map((journey) => parseJourney(journey, now))
@@ -115,7 +100,6 @@ export function parseJourneys(json: unknown, now: number): Journey[] {
 
 function parseJourney(json: unknown, now: number): Journey | null {
 	const legs: Leg[] = []
-	/** seconds TfNSW allows for the change after the last ride */
 	let changeSeconds = 0
 	for (const raw of asArray(asObject(json).legs).map(asObject)) {
 		const walking = WALK_CLASSES.includes(
@@ -162,7 +146,6 @@ function parseWalk(raw: JsonObject): WalkLeg | null {
 const sameStation = (a: TransitStop, b: TransitStop): boolean =>
 	a.stationId !== '' && a.stationId === b.stationId
 
-/** TfNSW gives no leg for the walk from one ride to the next. */
 function changeBetween(
 	before: RideLeg,
 	after: RideLeg,
@@ -186,11 +169,9 @@ function parseRide(raw: JsonObject, now: number): RideLeg | null {
 	const transportation = asObject(raw.transportation)
 	const mode = MODES[Number(asObject(transportation.product).class)]
 	const status = asArray(raw.realtimeStatus).map(asString)
-	// Without this, an "estimated" time is only a copy of the timetable.
 	const live = status.includes('MONITORED')
 	const stops = asArray(raw.stopSequence)
 		.map((stop) => parseStop(stop, live))
-		// Without any time the vehicle passes through.
 		.filter(
 			(stop) =>
 				stop !== null && (stop.arrive !== null || stop.depart !== null)
@@ -214,7 +195,6 @@ function parseRide(raw: JsonObject, now: number): RideLeg | null {
 	}
 }
 
-/** TfNSW order is [lat, lon]. */
 function parseCoord(json: unknown): LatLon | null {
 	const [lat, lon] = asArray(json)
 	return isFiniteNumber(lat) && isFiniteNumber(lon) ? { lat, lon } : null
@@ -268,7 +248,6 @@ function parseStop(json: unknown, live: boolean): TransitStop | null {
 	}
 }
 
-/** Index of the journey to suggest; 0 when all are cancelled. */
 export function earliestArrival(journeys: Journey[]): number {
 	let chosen = -1
 	journeys.forEach((journey, index) => {
@@ -282,7 +261,6 @@ export function earliestArrival(journeys: Journey[]): number {
 const minutes = (seconds: number): number =>
 	Math.max(1, Math.round(seconds / 60))
 
-/** "walk 5 · T1 · 423 · walk 3"; changes on foot are left out. */
 export function journeySummary({ legs }: Journey): string {
 	return legs
 		.filter(

@@ -1,5 +1,3 @@
-// The Mapbox map: draws the model and moves the camera. Loaded on demand.
-
 import mapboxgl, {
 	type FilterSpecification,
 	type GeoJSONSource,
@@ -17,17 +15,13 @@ import type { MapModel } from './types'
 const STYLE = 'mapbox://styles/mapbox/navigation-night-v1'
 const ROUTE_COLOR = '#30d158'
 const OTHER_ROUTE_COLOR = '#8e8e93'
-/** space for the banner and the speed */
 const TOP_INSET = 150
 const EDGE = 48
-/** from the left end of a boarding marker to the middle of its icon, which lies on the stop */
 const BOARDING_ICON_MIDDLE = 14
 const APPROACH_MS = 700
-/** From further away the camera jumps instead of racing across the map. */
 const MAX_SWING_METRES = 20_000
 
 export interface MapEvents {
-	/** the user moved the map */
 	onMove(): void
 	onFail(): void
 }
@@ -44,7 +38,6 @@ interface Camera extends LatLon {
 const sameItems = <T>(a: T[], b: T[]): boolean =>
 	a.length === b.length && a.every((item, index) => item === b[index])
 
-/** The lines of a journey's rides or of its walks. */
 const legLines = ({ legs }: Journey, kind: 'ride' | 'walk'): LatLon[][] =>
 	legs
 		.filter((leg) => leg.kind === kind)
@@ -70,18 +63,14 @@ export class MapView {
 	private framedPlan = ''
 	private model: MapModel | null = null
 	private follow = true
-	/** what the page last asked for */
 	private followAsked = true
 	private bottomInset = 0
-	/** a finger is on the map: moving the camera now would cancel the gesture */
 	private touching = false
-	/** what is on screen, a little behind where we are */
 	private shown: MapPose | null = null
 	private approachNext = true
 	private approachFrom: { camera: Camera; at: number } | null = null
 	private frame = 0
 	private tickedAt = 0
-	/** the map has shown a real place, so camera moves can be animated */
 	private placed: boolean
 
 	constructor(
@@ -113,10 +102,9 @@ export class MapView {
 		this.map.on('error', () => {
 			if (!this.loaded) events.onFail()
 		})
-		// Only the user's own gestures carry an original event.
 		const onGesture = (event: { originalEvent?: unknown }) => {
 			if (!event.originalEvent) return
-			this.follow = false // at once: the page only answers after the next frame
+			this.follow = false
 			events.onMove()
 		}
 		this.map.on('dragstart', onGesture)
@@ -130,7 +118,6 @@ export class MapView {
 		this.frame = requestAnimationFrame(this.tick)
 	}
 
-	/** Runs once the style is there; `update` does nothing before. */
 	onLoad(callback: () => void): void {
 		this.map.once('load', () => {
 			this.addRouteLayers()
@@ -157,7 +144,7 @@ export class MapView {
 		if (!this.loaded) return
 		const before = this.model
 		this.model = model
-		if (bottomInset !== this.bottomInset) this.approachNext = true // glide to the new middle
+		if (bottomInset !== this.bottomInset) this.approachNext = true
 		this.bottomInset = bottomInset
 		if (follow !== this.followAsked || before?.mode !== model.mode) {
 			this.followAsked = follow
@@ -174,7 +161,6 @@ export class MapView {
 
 	private addRouteLayers(): void {
 		const layers = this.map.getStyle()?.layers ?? []
-		// Free-flowing traffic is drawn in green too: keep only the jams.
 		for (const layer of layers) {
 			if (
 				layer.type !== 'line' ||
@@ -195,7 +181,6 @@ export class MapView {
 				jam
 			] as FilterSpecification)
 		}
-		// Over the roads but under the labels, so street names stay readable.
 		const lastLine = layers.findLastIndex((layer) => layer.type === 'line')
 		const labels = layers
 			.slice(lastLine + 1)
@@ -296,7 +281,6 @@ export class MapView {
 		})
 	}
 
-	/** Shows the whole plan. The other modes follow the position, frame by frame. */
 	private frameTrip({ position, routes, journeys, points }: MapModel): void {
 		const bottom = this.bottomPadding()
 		const plan = `${bottom} ${routes.map((route) => route.distance).join()} ${journeys.map((journey) => journey.arrive).join()} ${this.drawnPoints}`
@@ -329,7 +313,6 @@ export class MapView {
 		})
 	}
 
-	/** The sheet may cover most of a small screen; keep some map to aim at. */
 	private bottomPadding(): number {
 		return Math.round(
 			Math.min(
@@ -380,7 +363,6 @@ export class MapView {
 			zoom: trip ? 16.5 : 15,
 			bearing: trip ? (heading ?? this.map.getBearing()) : 0,
 			pitch: trip ? 45 : 0,
-			// Even sizes put the marker on a whole pixel, so it doesn't shiver.
 			top: top + ((clientHeight - top - bottom) % 2),
 			bottom,
 			left: clientWidth % 2
@@ -389,7 +371,7 @@ export class MapView {
 		const key = Object.values(camera)
 			.map((value) => value.toFixed(6))
 			.join()
-		if (key === this.drawnCamera) return // standing still: let the map rest
+		if (key === this.drawnCamera) return
 		this.drawnCamera = key
 		this.map.jumpTo({
 			center: lngLat(camera),
@@ -405,7 +387,6 @@ export class MapView {
 		})
 	}
 
-	/** Swings from wherever the camera was onto the moving goal. */
 	private approach(goal: Camera, now: number): Camera {
 		if (this.approachNext) {
 			this.approachNext = false

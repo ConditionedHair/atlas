@@ -9,7 +9,6 @@ import { DisplayQueue } from '../../src/glasses/display-queue'
 
 const IMAGE_MS = 200
 
-/** A bridge that records what reaches the glasses and takes time to send images. */
 function fakeBridge(result = ImageRawDataUpdateResult.success) {
 	const log: string[] = []
 	let sending = 0
@@ -44,7 +43,7 @@ describe('DisplayQueue', () => {
 		const queue = new DisplayQueue(bridge)
 		void queue.image(6, 'left', bytes(1), 'background')
 		void queue.image(7, 'right', bytes(1), 'background')
-		await vi.advanceTimersByTimeAsync(10) // left is on its way
+		await vi.advanceTimersByTimeAsync(10)
 		void queue.image(2, 'hud', bytes(1))
 		void queue.text(4, 'road', 'Elm St')
 		await vi.runAllTimersAsync()

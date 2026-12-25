@@ -1,5 +1,3 @@
-// Display units for speed and speed limits.
-
 export type Units = 'mph' | 'kmh'
 export type LimitUnit = 'km/h' | 'mph'
 
@@ -12,7 +10,6 @@ export const unitLabel = (units: Units): LimitUnit =>
 export const otherUnits = (units: Units): Units =>
 	units === 'mph' ? 'kmh' : 'mph'
 
-/** m/s → whole display units. */
 export function speedIn(metresPerSecond: number, units: Units): number {
 	return Math.round(
 		units === 'mph' ? toMph(metresPerSecond) : toKmh(metresPerSecond)
@@ -21,11 +18,6 @@ export function speedIn(metresPerSecond: number, units: Units): number {
 
 const KM_PER_MILE = 1.609344
 
-/**
- * A posted limit in the display units. A limit already in those units is
- * returned unchanged; otherwise it is converted and rounded to the nearest 5,
- * because posted limits are in steps of 5 (50 km/h shows as 30 mph, not 31).
- */
 export function limitIn(value: number, unit: LimitUnit, units: Units): number {
 	if (unit === unitLabel(units)) return value
 	const converted =
@@ -33,7 +25,6 @@ export function limitIn(value: number, unit: LimitUnit, units: Units): number {
 	return Math.round(converted / 5) * 5
 }
 
-/** Default units from the phone's locale: mph for the US, UK, Liberia and Myanmar. */
 export function defaultUnits(
 	locale = typeof navigator !== 'undefined' ? navigator.language : 'en-US'
 ): Units {

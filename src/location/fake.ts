@@ -1,10 +1,3 @@
-// Simulated location sources for the simulator (it has no GPS).
-//   ?fake=1 or ?fake=walk : 1.4 m/s around a 200 m loop, ±2 m jitter, no host speed/heading
-//   ?fake=drive           : 14 m/s (~31 mph) around a 600 m loop
-//   ?fake=route           : follows the active route (see startFakeRoute)
-// Fixes carry no speed/heading so MotionTracker has to derive them, as on
-// phones that don't report course.
-
 import type { Route } from '../nav/directions'
 import {
 	METRES_PER_DEGREE,
@@ -23,20 +16,18 @@ export function startFakeLocation(
 	start = DEFAULT_START
 ): () => void {
 	const drive = mode === 'drive'
-	const radius = drive ? 600 : 200 // m
+	const radius = drive ? 600 : 200
 	const mps = drive ? 14 : 1.4
 	const metresPerDegreeLon =
 		METRES_PER_DEGREE * Math.cos(toRadians(start.lat))
 	let a = 0
 	let seed = 7
-	/** repeatable noise in [-1, 1) */
 	const random = () => {
 		seed = (seed * 16807) % 2147483647
 		return (seed / 2147483647) * 2 - 1
 	}
 	let last = Date.now()
 	const id = setInterval(() => {
-		// Move by real elapsed time: a throttled timer must not look like slowing down.
 		const now = Date.now()
 		a += (mps * (now - last)) / 1000 / radius
 		last = now
@@ -55,11 +46,6 @@ export function startFakeLocation(
 	return () => clearInterval(id)
 }
 
-/**
- * ?fake=route: sits at a start point until there is a route, then drives along
- * it at 12 m/s. With `detour`, it misses a turn once and goes straight on for
- * 200 m, so rerouting can be tested.
- */
 export function startFakeRoute(
 	getRoute: () => Route | null,
 	detour: boolean,
@@ -136,7 +122,6 @@ export function startFakeRoute(
 	return () => clearInterval(id)
 }
 
-/** Distance along the route of the coordinate closest to `pos`. */
 function nearestAlong(route: Route, pos: LatLon): number {
 	let along = 0
 	let closest = Infinity

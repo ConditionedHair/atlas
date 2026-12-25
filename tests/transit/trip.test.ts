@@ -14,7 +14,6 @@ const still = { speed: 0, heading: null }
 const journeys = parseJourneys(train, NOW)
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-/** Answers the relay with `transit` and Mapbox with a route. */
 const network = (transit: () => unknown) =>
 	vi.fn<typeof fetch>(async (url) => {
 		if (!String(url).startsWith(relay.url))
@@ -139,7 +138,7 @@ describe('TransitTrip', () => {
 	})
 	it('arrives where the walking directions end, even if TfNSW put the address elsewhere', async () => {
 		const { trip } = make()
-		const end = { lat: 1000 * M, lon: 1000 * M } // where the Mapbox route in the fixtures ends
+		const end = { lat: 1000 * M, lon: 1000 * M }
 		await trip.start({ ...end, name: 'Home' }, journeys[0], NOW)
 		for (let step = 0; step < 3; step++) trip.next(NOW)
 		await trip.onFix({ lat: 0, lon: 0, t: NOW, accuracy: 5 }, still, NOW)

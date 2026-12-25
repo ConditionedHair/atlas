@@ -91,7 +91,6 @@ export function PlanSheet({ view, actions, onAddStop }: PlanSheetProps) {
 					</button>
 				)}
 			</div>
-			{/* Below Go, so a long journey doesn't push it off the screen. */}
 			{transit && <JourneyParts parts={transit.parts} />}
 			{transit && <TransitCredit />}
 		</>

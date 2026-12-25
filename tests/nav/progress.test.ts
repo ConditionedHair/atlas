@@ -49,7 +49,6 @@ describe('RouteTracker', () => {
 		expect(p.offRoute).toBe(true)
 	})
 	it('does not jump ahead where the route comes back past itself', () => {
-		// Out 1 km north and straight back 10 m to the side.
 		const back = line(
 			11,
 			(i) => [10 * M, (10 - i) * 100 * M] as [number, number]
@@ -67,7 +66,7 @@ describe('RouteTracker', () => {
 		})
 		const t = new RouteTracker(r)
 		t.update(at(0, 100), 10, 0)
-		expect(t.update(at(8, 200), 10, 0).along).toBeCloseTo(200, 0) // nearer the way back
+		expect(t.update(at(8, 200), 10, 0).along).toBeCloseTo(200, 0)
 	})
 	it('passes a stop at a dead end and follows the way back', () => {
 		const [r] = parseDirections(deadEndResponse)

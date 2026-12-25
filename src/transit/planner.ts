@@ -1,5 +1,3 @@
-// The transit trip being looked at on the phone, before Go.
-
 import type { LatLon } from '../location/geo'
 import type { Destination } from '../nav/directions'
 import type { PlanState } from '../nav/planner'
@@ -12,7 +10,6 @@ export class TransitPlanner {
 	journeys: Journey[] = []
 	chosen = 0
 	error = ''
-	/** bumped by every change, so a slow reply can't replace a newer plan */
 	private version = 0
 
 	constructor(

@@ -1,7 +1,6 @@
 import type { Arrow } from '../glasses/turn'
 import { VEHICLE_PATHS } from '../transit/vehicles'
 
-// Drawn in the weight and shape of Apple's SF Symbols, which web apps may not use.
 const OUTLINES = {
 	search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20.5 20.5',
 	close: 'M6 6l12 12M18 6 6 18',

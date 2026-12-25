@@ -1,6 +1,3 @@
-// GPS reports about once a second. This works out where we are in between, so
-// the map moves smoothly and turns with the road instead of jumping.
-
 import {
 	METRES_PER_DEGREE,
 	angleDiff,
@@ -12,33 +9,23 @@ import type { Route } from '../nav/directions'
 
 export interface Pose {
 	position: LatLon
-	/** degrees, or null until we have moved */
 	heading: number | null
-	/** metres along the route */
 	along: number
 }
 
 export interface LastFix extends Pose {
-	/** m/s */
 	speed: number
-	/** the route being followed, or null */
 	route: Route | null
-	/** metres from the route */
 	offset: number
 }
 
-/** Without a new fix we stop guessing after this long. */
 const MAX_AHEAD_MS = 1_500
-/** Slower than this counts as standing still. */
 const MIN_SPEED = 1
-/** Close enough to the route, and pointing the right way, to follow its line. */
 const MAX_ROUTE_OFFSET = 20
 const MAX_HEADING_ERROR = 100
-/** The heading is taken over this stretch of route, so corners turn the map gradually. */
 const LOOK_BEHIND_METRES = 8
 const LOOK_AHEAD_METRES = 12
 
-/** The point a distance along the route, kept within its ends. */
 export function pointAlong(
 	{ coords, cumDistance }: Route,
 	metres: number

@@ -46,10 +46,10 @@ describe('shouldQuery', () => {
 describe('pickTrace', () => {
 	it('spaces points, drops same-second and stale ones, keeps order', () => {
 		const pts = [
-			{ lat: 0, lon: 0, t: 0 }, // stale
-			{ lat: north(100), lon: 0, t: 70_000 }, // 1 m from the 71 s point: skipped
+			{ lat: 0, lon: 0, t: 0 },
+			{ lat: north(100), lon: 0, t: 70_000 },
 			{ lat: north(101), lon: 0, t: 71_000 },
-			{ lat: north(110), lon: 0, t: 72_000 }, // same second as the newest: skipped
+			{ lat: north(110), lon: 0, t: 72_000 },
 			{ lat: north(120), lon: 0, t: 72_400 }
 		]
 		const out = pickTrace(pts, 80_000)
@@ -102,7 +102,6 @@ describe('SpeedLimitService', () => {
 			road: 'Elm St',
 			limit: { kind: 'limit', value: 25, unit: 'mph' }
 		})
-		// throttled: next fix 1 s later does not query
 		await s.onFix({ lat: north(30), lon: 0, t: 3000 }, 3000)
 		expect(f).toHaveBeenCalledTimes(1)
 	})
@@ -115,7 +114,7 @@ describe('SpeedLimitService', () => {
 		await s.onFix({ lat: 0, lon: 0, t: 0 }, 0)
 		await s.onFix({ lat: north(20), lon: 0, t: 2000 }, 2000)
 		expect(s.snapshot.status).toBe('offline')
-		await s.onFix({ lat: north(200), lon: 0, t: 5000 }, 5000) // still inside 5 s backoff
+		await s.onFix({ lat: north(200), lon: 0, t: 5000 }, 5000)
 		expect(f).toHaveBeenCalledTimes(1)
 	})
 
@@ -143,7 +142,7 @@ describe('SpeedLimitService', () => {
 		f.mockImplementation(
 			async () => res(200, { code: 'NoMatch', matchings: [] }) as never
 		)
-		await s.onFix({ lat: north(600), lon: 0, t: 2500 }, 2500) // within min gap: no query, but stale
+		await s.onFix({ lat: north(600), lon: 0, t: 2500 }, 2500)
 		expect(s.snapshot.limit.kind).toBe('unknown')
 	})
 })

@@ -1,5 +1,3 @@
-// The glasses' context menu: at most 10 items of at most 32 UTF-8 bytes.
-
 import { formatDuration } from '../format'
 import type { Route } from '../nav/directions'
 import { sortPlaces, type Place } from '../nav/places'
@@ -24,15 +22,11 @@ export interface MenuEntry {
 }
 
 export interface MenuState {
-	/** a trip is running */
 	active: boolean
 	places: Place[]
 	routes: Route[]
-	/** index of the route in use */
 	chosen: number
-	/** intermediate stops still ahead */
 	stopsLeft: number
-	/** a transit trip is being followed; `options` are the other journeys asked for */
 	transit?: { options: Journey[] }
 }
 
@@ -40,7 +34,6 @@ export const MAX_ITEMS = 10
 const MAX_BYTES = 32
 const MAX_JOURNEY_OPTIONS = 3
 
-/** Cut to `max` UTF-8 bytes without splitting a character. */
 export function clipBytes(text: string, max = MAX_BYTES): string {
 	const encoder = new TextEncoder()
 	if (encoder.encode(text).length <= max) return text

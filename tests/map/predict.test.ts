@@ -3,7 +3,6 @@ import { haversine } from '../../src/location/geo'
 import { pointAlong, predictPose, type LastFix } from '../../src/map/predict'
 import { M, route } from '../nav/fixtures'
 
-// The route runs 1 km north, then 1 km east.
 const fix = (over: Partial<LastFix> = {}): LastFix => ({
 	position: { lat: 500 * M, lon: 0 },
 	heading: 0,

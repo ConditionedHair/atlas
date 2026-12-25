@@ -8,12 +8,10 @@ interface RoleSheetProps {
 	role: PlaceRole
 	place: Place | undefined
 	actions: PhoneActions
-	/** gets the address that was found, or '' for the current location */
 	onSaved: (address: string) => void
 	onClose: () => void
 }
 
-/** Sets or changes Home or Office. */
 export function RoleSheet({
 	role,
 	place,
@@ -25,7 +23,6 @@ export function RoleSheet({
 	const [message, setMessage] = useState('')
 	const [busy, setBusy] = useState(false)
 
-	/** closed while saving: there is nothing left to close */
 	const open = useRef(true)
 	useEffect(
 		() => () => {

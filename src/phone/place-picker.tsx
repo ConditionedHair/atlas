@@ -1,5 +1,3 @@
-// Search, Home, Office and saved places: picks a trip's destination or a stop.
-
 import type { SubmitEventHandler } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Destination } from '../nav/directions'
@@ -17,13 +15,11 @@ interface PlacePickerProps {
 	placeholder: string
 	places: Place[]
 	actions: PhoneActions
-	/** may throw to show a message */
 	onPick: (destination: Destination) => void
 	onSetRole: (role: PlaceRole) => void
 }
 
 const HOLD_MS = 500
-/** Each lookup is a request to Mapbox: wait for a pause in the typing. */
 const TYPING_PAUSE_MS = 300
 const MIN_LETTERS = 3
 
@@ -41,7 +37,6 @@ export function PlacePicker({
 	const [message, setMessage] = useState('')
 	const [results, setResults] = useState<SearchResult[] | null>(null)
 	const input = useRef<HTMLInputElement>(null)
-	/** bumped by every lookup, so a slow one can't replace a newer one */
 	const lookup = useRef(0)
 
 	const typing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -70,7 +65,6 @@ export function PlacePicker({
 		}
 	}
 
-	/** Forgets the results, and any lookup on its way. */
 	const clearResults = () => {
 		clearTimeout(typing.current)
 		lookup.current++
@@ -106,7 +100,7 @@ export function PlacePicker({
 		event.preventDefault()
 		const text = query.trim()
 		if (!text) return
-		input.current?.blur() // puts the keyboard away, so all results show
+		input.current?.blur()
 		find(text)
 	}
 	const wanted = query.trim().toLowerCase()
@@ -254,7 +248,6 @@ interface ShortcutProps {
 	onSet: () => void
 }
 
-/** Tap goes there, or sets it the first time. Holding changes it. */
 function Shortcut({ role, place, onPick, onSet }: ShortcutProps) {
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 	const held = useRef(false)

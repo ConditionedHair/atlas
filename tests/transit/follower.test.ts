@@ -8,7 +8,6 @@ import type {
 	WalkLeg
 } from '../../src/transit/journey'
 
-// Everything lies on one line going north from the equator; places are metres along it.
 const MINUTE = 60_000
 const place = (north: number, east = 0) => ({
 	lat: north / METRES_PER_DEGREE,
@@ -58,7 +57,6 @@ const ride = (stops: TransitStop[], line: string): RideLeg => ({
 		(_, i) => place(stops[0].lat * METRES_PER_DEGREE + i * 100)
 	)
 })
-/** walk 500 m, ride 3 stops, change in the station, ride 2 stops, walk 400 m */
 const makeJourney = (): Journey => {
 	const first = ride(
 		[stop(500, 10), stop(2000, 12), stop(4000, 14), stop(6000, 16)],
@@ -246,7 +244,7 @@ describe('TransitFollower', () => {
 		expect(phases()).toEqual([0, 'walk'])
 		follower.previous(0)
 		expect(phases()).toEqual([0, 'walk'])
-		expect(see(0.5, 480, 0).phase).toBe('walk') // left alone at first
+		expect(see(0.5, 480, 0).phase).toBe('walk')
 		expect(see(1.1, 480, 0).phase).toBe('wait')
 		for (let i = 0; i < 9; i++) follower.next(0)
 		expect(follower.status.phase).toBe('arrived')

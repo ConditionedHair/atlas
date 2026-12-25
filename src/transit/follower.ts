@@ -1,6 +1,3 @@
-// Works out where we are in a journey: walking to a stop, waiting, riding, or
-// getting off. With GPS it goes by position; in a tunnel by the times.
-
 import { haversine, type LatLon } from '../location/geo'
 import type { Fix } from '../location/motion'
 import { TRACKING, RouteTracker } from '../nav/progress'
@@ -16,21 +13,14 @@ import {
 } from './journey'
 import { changeAtRisk } from './refresh'
 
-/** Starting values, to be tuned on real trips. */
 export const FOLLOWING = {
-	/** this close to a stop, we are waiting at it */
 	atStopMetres: 60,
-	/** without GPS this long … */
 	lostMs: 30_000,
-	/** … after being this close, we went into the station */
 	nearStationMetres: 150,
-	/** this far along the ride and this fast, we are on board */
 	boardedMetres: 150,
 	vehicleSpeed: 5,
-	/** still at the stop this long after departure */
 	missedMs: 2 * 60_000,
 	stillAtStopMetres: 100,
-	/** slower than this where the ride ends, we got off; long trains stop further from the middle */
 	slowSpeed: 2.5,
 	gotOffMetres: {
 		bus: 60,
@@ -40,41 +30,31 @@ export const FOLLOWING = {
 		train: 120,
 		metro: 120
 	},
-	/** a stop counts as passed from this far before it */
 	stopMetres: 50,
-	/** this far from where we should have got off, still moving */
 	overshotMetres: 300,
-	/** with fixes further apart than this, the smoothed speed is out of date */
 	sparseMs: 5_000,
-	/** fixes in a row, so a single stray one changes nothing */
 	fixes: 2,
-	/** after stepping by hand, leave it alone for a while */
 	manualMs: 60_000
 }
 
-/** `alight` = no GPS, but by the times we are there */
 export type Phase = 'walk' | 'wait' | 'ride' | 'alight' | 'arrived'
 export type Warning = '' | 'missed-departure' | 'missed-stop' | 'change-at-risk'
 
 export interface TransitStatus {
 	phase: Phase
 	legIndex: number
-	/** including the one to get off at; only while riding */
 	stopsLeft: number
 	warning: Warning
 }
 
 export interface FollowInput {
-	/** the last fix */
 	fix: Fix | null
 	fixAgeMs: number
-	/** m/s */
 	speed: number
 	heading: number | null
 	now: number
 }
 
-/** Lets the map and the tracker treat the path of a ride like a route. */
 export function lineRoute(coords: LatLon[]): Route {
 	const cumDistance = [0]
 	for (let i = 1; i < coords.length; i++)
@@ -94,11 +74,9 @@ export function lineRoute(coords: LatLon[]): Route {
 	}
 }
 
-/** A ride's path with its stops on it. */
 class RidePath {
 	readonly route: Route
 	readonly tracker: RouteTracker
-	/** metres along the path of each stop */
 	readonly stopsAt: number[] = []
 
 	constructor(ride: RideLeg) {
@@ -109,7 +87,6 @@ class RidePath {
 		let from = 0
 		for (const stop of ride.stops) {
 			let nearest = from
-			// In order, because a loop passes the same place twice.
 			for (let i = from; i < this.route.coords.length; i++) {
 				const distance = haversine(stop, this.route.coords[i])
 				if (distance < haversine(stop, this.route.coords[nearest]))
@@ -135,7 +112,6 @@ export class TransitFollower {
 	private path: RidePath | null = null
 	private lastGood: { at: number; position: LatLon } | null = null
 	private lastFix: Fix | null = null
-	/** when the current phase began or GPS was last good, whichever is later */
 	private lostFrom: number
 	private boardingFixes = 0
 	private endingFixes = 0
@@ -155,7 +131,6 @@ export class TransitFollower {
 		return { phase, legIndex, stopsLeft, warning }
 	}
 
-	/** The path of the ride we wait for or are on, for the map. */
 	get ridePath(): { route: Route; along: number; offset: number } | null {
 		if (!this.path) return null
 		const { progress } = this.path.tracker
@@ -176,7 +151,6 @@ export class TransitFollower {
 			this.lastGood = { at: now, position: fix }
 			this.lostFrom = now
 		}
-		// The clock asks every second; each fix may count only once.
 		const isNew = good && fix.t !== this.lastFix?.t
 		const speed = isNew ? this.speedAt(fix, input.speed) : input.speed
 		if (isNew) this.lastFix = fix
@@ -203,14 +177,11 @@ export class TransitFollower {
 			return this.enterLeg(this.legIndex)
 		let index =
 			this.phase === 'arrived' ? legs.length - 1 : this.legIndex - 1
-		// Changes within a station aren't a step of their own.
 		while (index > 0 && this.isSkipped(index)) index--
 		if (index < 0) return
 		this.enterLeg(index)
 		if (isRide(legs[index])) this.board()
 	}
-
-	// ── moving through the journey ─────────────────────────────────────
 
 	private isSkipped(index: number): boolean {
 		const leg = this.journey.legs[index]
@@ -221,7 +192,6 @@ export class TransitFollower {
 		)
 	}
 
-	/** A change within a station shows the next ride straight away. */
 	private enterLeg(index: number): void {
 		const { legs } = this.journey
 		while (index < legs.length && this.isSkipped(index)) index++
@@ -253,15 +223,12 @@ export class TransitFollower {
 		return this.journey.legs.slice(this.legIndex).find(isRide) ?? null
 	}
 
-	/** A locked phone may get few fixes; then go by the distance since the last one. */
 	private speedAt(fix: Fix, smoothed: number): number {
 		const elapsed = this.lastFix ? fix.t - this.lastFix.t : 0
 		if (!this.lastFix || elapsed <= FOLLOWING.sparseMs) return smoothed
 		if (fix.speed !== undefined && fix.speed >= 0) return fix.speed
 		return haversine(this.lastFix, fix) / (elapsed / 1000)
 	}
-
-	// ── with GPS ───────────────────────────────────────────────────────
 
 	private followPosition(fix: Fix, input: FollowInput): void {
 		const leg = this.journey.legs[this.legIndex]
@@ -275,7 +242,6 @@ export class TransitFollower {
 					this.enterLeg(this.legIndex + 1)
 				return
 			}
-			// Already on the vehicle, although we were never seen at the stop.
 			const leaving =
 				this.ride !== null && input.now >= departure(this.ride) - 60_000
 			if (leaving && this.checkBoarding(fix, input)) {
@@ -337,8 +303,6 @@ export class TransitFollower {
 			this.enterLeg(this.legIndex + 1)
 	}
 
-	// ── without GPS ────────────────────────────────────────────────────
-
 	private followTimes(now: number): void {
 		const leg = this.journey.legs[this.legIndex]
 		if (this.phase === 'walk' && !isRide(leg)) {
@@ -357,7 +321,6 @@ export class TransitFollower {
 			this.phase = 'alight'
 			return
 		}
-		// Still underground when the next one leaves: we must be on it.
 		const following = this.journey.legs[this.legIndex + 2]
 		if (
 			this.phase === 'alight' &&
@@ -380,8 +343,6 @@ export class TransitFollower {
 			.filter((stop) => best((stop.arrive ?? stop.depart)!) > now).length
 		this.stopsLeft = Math.max(1, Math.min(this.stopsLeft, ahead))
 	}
-
-	// ── trouble ────────────────────────────────────────────────────────
 
 	private findWarning(fix: Fix | null, now: number): Warning {
 		if (this.phase === 'arrived') return ''

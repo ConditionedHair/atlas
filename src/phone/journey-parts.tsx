@@ -1,5 +1,3 @@
-// Public transport pieces shared by the plan and the running trip.
-
 import {
 	MODE_NAMES,
 	type JourneyOption,
@@ -36,7 +34,6 @@ export function JourneyList({ options, chosen, onChoose }: JourneyListProps) {
 	)
 }
 
-/** A walk needs no name: its title already says it. */
 function ModeBadge({ mode }: { mode: PartMode }) {
 	const label =
 		mode === 'walk'
@@ -65,7 +62,6 @@ export function JourneyParts({ parts }: { parts: JourneyPart[] }) {
 	)
 }
 
-/** Their licence (CC BY) asks for it. */
 export function TransitCredit() {
 	return (
 		<p class="note credits">

@@ -54,7 +54,6 @@ describe('parseJourneys', () => {
 		)
 	})
 	it('takes a time for live only when the ride is monitored', () => {
-		// TfNSW fills in an estimate for the others too, equal to the timetable.
 		expect(
 			train.journeys[0].legs[1].origin.departureTimeEstimated
 		).toBeTruthy()

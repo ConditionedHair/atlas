@@ -1,7 +1,3 @@
-// Keeps the current road's speed limit up to date from Map Matching.
-// Throttled: at most every ~10 s (and only if we moved), or sooner after a
-// 100 m move. Errors back off; a rejected token disables the service.
-
 import { haversine, type LatLon } from '../location/geo'
 import {
 	UNKNOWN_LIMIT,
@@ -17,17 +13,13 @@ export type LimitStatus =
 export interface ThrottleState {
 	lastQueryAt: number | null
 	lastQueryPos: LatLon | null
-	/** no query before this time (backoff) */
 	retryAt: number
 }
 
 export const THROTTLE = {
 	intervalMs: 10_000,
-	/** a query sooner than the interval after this much movement */
 	jumpMetres: 100,
-	/** but never more often than this */
 	minGapMs: 3_000,
-	/** below this movement there is no point re-asking every interval */
 	minMoveMetres: 20
 }
 
@@ -44,7 +36,6 @@ export function shouldQuery(
 	return since >= THROTTLE.intervalMs && moved >= THROTTLE.minMoveMetres
 }
 
-/** Pick up to `max` recent trace points, spaced out so the match has some shape. */
 export function pickTrace(
 	history: TracePoint[],
 	now: number,
@@ -61,7 +52,6 @@ export function pickTrace(
 			out.push(p)
 			continue
 		}
-		// timestamps go to whole seconds and must ascend
 		if (Math.floor(prev.t / 1000) === Math.floor(p.t / 1000)) continue
 		if (haversine(prev, p) >= minSpacing) out.push(p)
 	}
@@ -72,7 +62,6 @@ export interface LimitSnapshot {
 	limit: SpeedLimit
 	road: string | null
 	status: LimitStatus
-	/** when the limit was last fetched (ms), or null */
 	at: number | null
 }
 
@@ -91,8 +80,6 @@ export class SpeedLimitService {
 	constructor(
 		private readonly token: string | undefined,
 		private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
-		/** a limit fetched further away than this (m) is dropped. Not time-based:
-		 *  waiting at a long light must not blank the limit. */
 		private readonly staleMetres = 400
 	) {
 		this.snap = {
@@ -107,7 +94,6 @@ export class SpeedLimitService {
 		return this.snap
 	}
 
-	/** Feed every fix; resolves when a query (if one started) finishes. */
 	async onFix(p: TracePoint, now = Date.now()): Promise<void> {
 		this.trace.push(p)
 		if (this.trace.length > 120) this.trace = this.trace.slice(-60)
@@ -168,7 +154,6 @@ export class SpeedLimitService {
 		this.snap = { ...this.snap, status }
 	}
 
-	/** Forget a limit once we have moved well away from where it was fetched. */
 	private expire(p: TracePoint): void {
 		if (this.snap.limit.kind === 'unknown' || !this.fetchedAt) return
 		if (haversine(this.fetchedAt, p) > this.staleMetres) {

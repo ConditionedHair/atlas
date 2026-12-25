@@ -5,7 +5,6 @@ import type { MapModel } from './types'
 interface MapPaneProps {
 	model: MapModel
 	follow: boolean
-	/** height of the sheet over the map */
 	bottomInset: number
 	onMove: () => void
 }
@@ -16,7 +15,6 @@ export function MapPane({ model, follow, bottomInset, onMove }: MapPaneProps) {
 	const container = useRef<HTMLDivElement>(null)
 	const view = useRef<MapView | null>(null)
 	const [failed, setFailed] = useState(false)
-	/** bumped to build the map again */
 	const [attempt, setAttempt] = useState(0)
 	const latest = useRef({ model, follow, bottomInset, onMove })
 	latest.current = { model, follow, bottomInset, onMove }

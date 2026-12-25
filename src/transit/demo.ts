@@ -1,6 +1,3 @@
-// ?fake=transit: a made-up journey of about 9 minutes for the simulator, with
-// two rides, a change and a stretch without GPS. Needs no relay or key.
-
 import {
 	METRES_PER_DEGREE,
 	haversine,
@@ -18,7 +15,6 @@ export const DEMO_RELAY: RelayConfig = {
 	code: 'demo'
 }
 export const DEMO_START: LatLon = { lat: -33.8832, lon: 151.207 }
-/** seconds after the start without GPS, as in a tunnel */
 const TUNNEL = { from: 185, to: 255 }
 const METRES_PER_STOP = 600
 
@@ -27,7 +23,6 @@ const offset = ({ lat, lon }: LatLon, north: number, east: number): LatLon => ({
 	lon: lon + east / (METRES_PER_DEGREE * Math.cos(toRadians(lat)))
 })
 
-/** A reply in TfNSW's own form, so it takes the same way through the app. */
 export function demoReply(startedAt: number, start = DEMO_START) {
 	const iso = (seconds: number) =>
 		new Date(startedAt + seconds * 1000).toISOString()
@@ -130,7 +125,6 @@ export function demoReply(startedAt: number, start = DEMO_START) {
 	}
 }
 
-/** Answers for the relay with the demo; everything else goes out as usual. */
 export function demoFetch(
 	fetchFn: typeof fetch = (...args) => fetch(...args)
 ): typeof fetch {
@@ -143,7 +137,6 @@ export function demoFetch(
 	}
 }
 
-/** Where someone on time is, or null in the tunnel. */
 export function demoPosition(journey: Journey, now: number): LatLon | null {
 	const { legs } = journey
 	const tunnelStart =
@@ -193,7 +186,6 @@ export function startFakeTransit(
 	getJourney: () => Journey | null,
 	onLocation: LocationListener
 ): () => void {
-	/** kept after arriving, when the trip is gone */
 	let last: LatLon = DEMO_START
 	const id = setInterval(() => {
 		const now = Date.now()

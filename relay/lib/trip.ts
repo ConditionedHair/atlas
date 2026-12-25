@@ -1,10 +1,5 @@
-// The relay between Atlas and Transport for NSW (TfNSW): adds the API key and
-// the CORS header, and passes on nothing but trip requests. Locations come in
-// the request body, so they don't end up in URL logs, and are not logged here.
-
 export interface RelayEnv {
 	TFNSW_API_KEY?: string
-	/** also built into the app, so it only keeps strangers out */
 	ATLAS_CODE?: string
 }
 
@@ -16,7 +11,6 @@ interface Point {
 export interface TripRequest {
 	from: Point | { stop: string }
 	to: Point
-	/** leave after this, ms since epoch; now by default */
 	at?: number
 }
 
@@ -65,7 +59,6 @@ export function buildTripUrl({
 		name_destination: coordinate(to),
 		calcNumberOfTrips: '6',
 		TfNSWTR: 'true',
-		// School buses only take pupils.
 		excludedMeans: 'checkbox',
 		exclMOT_11: '1'
 	})
@@ -139,7 +132,6 @@ export async function handleTrip(
 		})
 		const text = await response.text()
 		if (response.ok) return reply(200, text)
-		// Over the limit is a 403 too, told apart only by its text.
 		if (
 			/over (quota|rate) limit|rate limit/i.test(text) ||
 			response.status === 429

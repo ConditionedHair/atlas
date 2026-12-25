@@ -1,27 +1,38 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, viewport-fit=cover, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
-    <title>Atlas</title>
-    <style>
-      html, body {
-        margin: 0;
-        height: 100%;
-        /* The night map's colour, so nothing flashes before it loads. */
-        background: #141d28;
-        color: #E5E5E5;
-        font: 14px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-        /* Kill WebView zoom + iOS auto-sizing + rubber-band scroll. */
-        touch-action: manipulation;
-        -webkit-text-size-adjust: 100%;
-        overscroll-behavior: none;
-      }
-      #app { display: flex; height: 100%; }
-    </style>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, viewport-fit=cover, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no"
+		/>
+		<title>Atlas</title>
+		<style>
+			html,
+			body {
+				margin: 0;
+				height: 100%;
+				/* The night map's colour, so nothing flashes before it loads. */
+				background: #141d28;
+				color: #e5e5e5;
+				font:
+					14px/1.4 -apple-system,
+					BlinkMacSystemFont,
+					system-ui,
+					sans-serif;
+				/* Kill WebView zoom + iOS auto-sizing + rubber-band scroll. */
+				touch-action: manipulation;
+				-webkit-text-size-adjust: 100%;
+				overscroll-behavior: none;
+			}
+			#app {
+				display: flex;
+				height: 100%;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="app"></div>
+		<script type="module" src="/src/main.ts"></script>
+	</body>
 </html>

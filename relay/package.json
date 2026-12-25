@@ -1,5 +1,5 @@
 {
-  "name": "atlas-relay",
-  "private": true,
-  "type": "module"
+	"name": "atlas-relay",
+	"private": true,
+	"type": "module"
 }

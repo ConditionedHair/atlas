@@ -11,11 +11,11 @@
 // simulator has no GPS).
 
 import {
-  CreateStartUpPageContainer,
-  ImageContainerProperty,
-  TextContainerProperty,
-  waitForEvenAppBridge,
-  type AppLocation,
+	CreateStartUpPageContainer,
+	ImageContainerProperty,
+	TextContainerProperty,
+	waitForEvenAppBridge,
+	type AppLocation
 } from '@evenrealities/even_hub_sdk'
 import { canvasToPng, context2d, sliceCanvas } from './glasses/canvas'
 import { DisplayQueue } from './glasses/display-queue'
@@ -36,23 +36,53 @@ const fake = new URLSearchParams(location.search).has('fake')
 
 // ── page ─────────────────────────────────────────────────────────────
 const eventLayer = new TextContainerProperty({
-  xPosition: 0, yPosition: 0, width: W, height: 288,
-  borderWidth: 0, borderColor: 0, paddingLength: 0,
-  containerID: 1, containerName: 'events', content: ' ', isEventCapture: 1,
+	xPosition: 0,
+	yPosition: 0,
+	width: W,
+	height: 288,
+	borderWidth: 0,
+	borderColor: 0,
+	paddingLength: 0,
+	containerID: 1,
+	containerName: 'events',
+	content: ' ',
+	isEventCapture: 1
 })
 const status = new TextContainerProperty({
-  xPosition: 0, yPosition: 0, width: W, height: 140,
-  borderWidth: 0, borderColor: 0, paddingLength: 6,
-  containerID: 2, containerName: 'status', content: 'Atlas probe: waiting for GPS…', isEventCapture: 0,
+	xPosition: 0,
+	yPosition: 0,
+	width: W,
+	height: 140,
+	borderWidth: 0,
+	borderColor: 0,
+	paddingLength: 6,
+	containerID: 2,
+	containerName: 'status',
+	content: 'Atlas probe: waiting for GPS…',
+	isEventCapture: 0
 })
 const stripL = new ImageContainerProperty({
-  xPosition: 0, yPosition: 288 - STRIP_H, width: HALF, height: STRIP_H, containerID: 3, containerName: 'stripL',
+	xPosition: 0,
+	yPosition: 288 - STRIP_H,
+	width: HALF,
+	height: STRIP_H,
+	containerID: 3,
+	containerName: 'stripL'
 })
 const stripR = new ImageContainerProperty({
-  xPosition: HALF, yPosition: 288 - STRIP_H, width: HALF, height: STRIP_H, containerID: 4, containerName: 'stripR',
+	xPosition: HALF,
+	yPosition: 288 - STRIP_H,
+	width: HALF,
+	height: STRIP_H,
+	containerID: 4,
+	containerName: 'stripR'
 })
 const created = await bridge.createStartUpPageContainer(
-  new CreateStartUpPageContainer({ containerTotalNum: 4, textObject: [eventLayer, status], imageObject: [stripL, stripR] }),
+	new CreateStartUpPageContainer({
+		containerTotalNum: 4,
+		textObject: [eventLayer, status],
+		imageObject: [stripL, stripR]
+	})
 )
 if (created !== 0) console.error('createStartUpPageContainer failed:', created)
 
@@ -60,46 +90,61 @@ if (created !== 0) console.error('createStartUpPageContainer failed:', created)
 const motion = new MotionTracker()
 const startedAt = Date.now()
 let fixes = 0
-let lastFix: (Omit<Fix, 'heading'> & { kmh: number; heading: number | null }) | null = null
+let lastFix:
+	(Omit<Fix, 'heading'> & { kmh: number; heading: number | null }) | null =
+	null
 let maxGapMs = 0
 let gaps: { at: string; seconds: number; hidden: boolean }[] = []
 let showGaps = false
 let tick = 0
 
 try {
-  gaps = JSON.parse((await bridge.getLocalStorage(GAP_LOG_KEY)) || '[]')
+	gaps = JSON.parse((await bridge.getLocalStorage(GAP_LOG_KEY)) || '[]')
 } catch {
-  gaps = []
+	gaps = []
 }
 
 function onLocation(location: AppLocation): void {
-  const fix = toFix(location)
-  const { t } = fix
-  if (lastFix) {
-    const gap = t - lastFix.t
-    maxGapMs = Math.max(maxGapMs, gap)
-    if (gap > GAP_THRESHOLD_MS) {
-      gaps.push({ at: new Date(lastFix.t).toLocaleTimeString(), seconds: Math.round(gap / 1000), hidden: document.hidden })
-      gaps = gaps.slice(-20)
-      void bridge.setLocalStorage(GAP_LOG_KEY, JSON.stringify(gaps))
-    }
-  }
-  const { speed, heading } = motion.update(fix)
-  fixes++
-  lastFix = { ...fix, kmh: toKmh(speed), heading }
+	const fix = toFix(location)
+	const { t } = fix
+	if (lastFix) {
+		const gap = t - lastFix.t
+		maxGapMs = Math.max(maxGapMs, gap)
+		if (gap > GAP_THRESHOLD_MS) {
+			gaps.push({
+				at: new Date(lastFix.t).toLocaleTimeString(),
+				seconds: Math.round(gap / 1000),
+				hidden: document.hidden
+			})
+			gaps = gaps.slice(-20)
+			void bridge.setLocalStorage(GAP_LOG_KEY, JSON.stringify(gaps))
+		}
+	}
+	const { speed, heading } = motion.update(fix)
+	fixes++
+	lastFix = { ...fix, kmh: toKmh(speed), heading }
 }
 
 // ── location source ──────────────────────────────────────────────────
 if (fake) {
-  // A 200 m-radius loop at walking-ish speed.
-  let a = 0
-  setInterval(() => {
-    a += 0.01
-    onLocation({ latitude: 40.7128 + 0.0018 * Math.cos(a), longitude: -74.006 + 0.0024 * Math.sin(a), timestamp: Date.now() })
-  }, 1000)
+	// A 200 m-radius loop at walking-ish speed.
+	let a = 0
+	setInterval(() => {
+		a += 0.01
+		onLocation({
+			latitude: 40.7128 + 0.0018 * Math.cos(a),
+			longitude: -74.006 + 0.0024 * Math.sin(a),
+			timestamp: Date.now()
+		})
+	}, 1000)
 } else {
-  const accepted = await new PhoneLocationSource(bridge, onLocation).start()
-  if (!accepted) await display.text(2, 'status', 'Location updates refused. Check the location permission.')
+	const accepted = await new PhoneLocationSource(bridge, onLocation).start()
+	if (!accepted)
+		await display.text(
+			2,
+			'status',
+			'Location updates refused. Check the location permission.'
+		)
 }
 
 // ── rendering ────────────────────────────────────────────────────────
@@ -108,78 +153,88 @@ strip.width = W
 strip.height = STRIP_H
 
 function drawStrip(): void {
-  const ctx = context2d(strip)
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, W, STRIP_H)
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 2
-  ctx.strokeRect(1, 1, W - 2, STRIP_H - 2)
-  // A sweeping bar makes dropped/late frames obvious on the glasses.
-  const x = (tick * 24) % W
-  ctx.fillStyle = '#888'
-  ctx.fillRect(x, 8, 12, STRIP_H - 16)
-  ctx.fillStyle = '#fff'
-  ctx.font = 'bold 40px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(`#${tick}`, W / 2, STRIP_H / 2)
+	const ctx = context2d(strip)
+	ctx.fillStyle = '#000'
+	ctx.fillRect(0, 0, W, STRIP_H)
+	ctx.strokeStyle = '#fff'
+	ctx.lineWidth = 2
+	ctx.strokeRect(1, 1, W - 2, STRIP_H - 2)
+	// A sweeping bar makes dropped/late frames obvious on the glasses.
+	const x = (tick * 24) % W
+	ctx.fillStyle = '#888'
+	ctx.fillRect(x, 8, 12, STRIP_H - 16)
+	ctx.fillStyle = '#fff'
+	ctx.font = 'bold 40px sans-serif'
+	ctx.textAlign = 'center'
+	ctx.textBaseline = 'middle'
+	ctx.fillText(`#${tick}`, W / 2, STRIP_H / 2)
 }
 
 function statusText(): string {
-  if (showGaps) {
-    return gaps.length
-      ? 'GPS gaps >5s (time, seconds, bg):\n' + gaps.slice(-6).map(g => `${g.at}  ${g.seconds}s${g.hidden ? ' bg' : ''}`).join('\n')
-      : 'No GPS gaps over 5s recorded.'
-  }
-  const age = lastFix ? Math.round((Date.now() - lastFix.t) / 1000) : null
-  const s = display.stats
-  return [
-    fake ? 'Atlas probe (FAKE GPS)' : 'Atlas probe',
-    lastFix
-      ? `${lastFix.kmh.toFixed(0)} km/h  hdg ${lastFix.heading === null ? '--' : lastFix.heading.toFixed(0)}  ±${lastFix.accuracy?.toFixed(0) ?? '?'}m`
-      : 'No fix yet',
-    `fixes ${fixes}  last ${age ?? '-'}s ago  max gap ${(maxGapMs / 1000).toFixed(0)}s`,
-    `frame ${s.avgMs.toFixed(0)}ms avg  drop ${s.dropped}  fail ${s.failed}`,
-  ].join('\n')
+	if (showGaps) {
+		return gaps.length
+			? 'GPS gaps >5s (time, seconds, bg):\n' +
+					gaps
+						.slice(-6)
+						.map(
+							(g) =>
+								`${g.at}  ${g.seconds}s${g.hidden ? ' bg' : ''}`
+						)
+						.join('\n')
+			: 'No GPS gaps over 5s recorded.'
+	}
+	const age = lastFix ? Math.round((Date.now() - lastFix.t) / 1000) : null
+	const s = display.stats
+	return [
+		fake ? 'Atlas probe (FAKE GPS)' : 'Atlas probe',
+		lastFix
+			? `${lastFix.kmh.toFixed(0)} km/h  hdg ${lastFix.heading === null ? '--' : lastFix.heading.toFixed(0)}  ±${lastFix.accuracy?.toFixed(0) ?? '?'}m`
+			: 'No fix yet',
+		`fixes ${fixes}  last ${age ?? '-'}s ago  max gap ${(maxGapMs / 1000).toFixed(0)}s`,
+		`frame ${s.avgMs.toFixed(0)}ms avg  drop ${s.dropped}  fail ${s.failed}`
+	].join('\n')
 }
 
 async function frame(): Promise<void> {
-  tick++
-  drawStrip()
-  const [l, r] = await Promise.all([canvasToPng(sliceCanvas(strip, 0, HALF)), canvasToPng(sliceCanvas(strip, HALF, HALF))])
-  void display.image(3, 'stripL', l)
-  void display.image(4, 'stripR', r)
-  void display.text(2, 'status', statusText())
-  renderPhone()
+	tick++
+	drawStrip()
+	const [l, r] = await Promise.all([
+		canvasToPng(sliceCanvas(strip, 0, HALF)),
+		canvasToPng(sliceCanvas(strip, HALF, HALF))
+	])
+	void display.image(3, 'stripL', l)
+	void display.image(4, 'stripR', r)
+	void display.text(2, 'status', statusText())
+	renderPhone()
 }
 setInterval(() => void frame(), 1000)
 
 // ── input ────────────────────────────────────────────────────────────
-bridge.onEvenHubEvent(event => {
-  const gesture = gestureOf(event)
-  if (gesture === 'double-tap') {
-    void bridge.stopAppLocationUpdates()
-    void bridge.shutDownPageContainer(1)
-  } else if (gesture === 'long-press') {
-    showGaps = !showGaps
-  } else if (gesture === 'tap') {
-    if (showGaps) {
-      gaps = []
-      void bridge.setLocalStorage(GAP_LOG_KEY, '[]')
-      showGaps = false
-    } else {
-      maxGapMs = 0
-      fixes = 0
-    }
-  }
+bridge.onEvenHubEvent((event) => {
+	const gesture = gestureOf(event)
+	if (gesture === 'double-tap') {
+		void bridge.stopAppLocationUpdates()
+		void bridge.shutDownPageContainer(1)
+	} else if (gesture === 'long-press') {
+		showGaps = !showGaps
+	} else if (gesture === 'tap') {
+		if (showGaps) {
+			gaps = []
+			void bridge.setLocalStorage(GAP_LOG_KEY, '[]')
+			showGaps = false
+		} else {
+			maxGapMs = 0
+			fixes = 0
+		}
+	}
 })
 
 // ── phone page ───────────────────────────────────────────────────────
 const app = document.querySelector<HTMLDivElement>('#app')
 function renderPhone(): void {
-  if (!app) return
-  const mins = Math.round((Date.now() - startedAt) / 60000)
-  app.innerHTML = `
+	if (!app) return
+	const mins = Math.round((Date.now() - startedAt) / 60000)
+	app.innerHTML = `
     <main style="margin:auto;padding:24px;max-width:640px;">
       <h1 style="font-size:18px;margin:0 0 8px;">Atlas probe · ${mins} min</h1>
       <pre style="white-space:pre-wrap;font-size:13px;">${statusText()}</pre>

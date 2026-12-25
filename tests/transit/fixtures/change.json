@@ -1,1 +1,514 @@
-{"journeys":[{"legs":[{"duration":240,"distance":82,"origin":{"id":"coord:4889623:3754763:GDAV:Platform, Sydney:1","name":"Platform, Sydney","disassembledName":"Platform","type":"address","coord":[-33.861297,151.2108],"departureTimePlanned":"2026-12-24T23:44:30Z","departureTimeEstimated":"2026-12-24T23:44:42Z","parent":{"id":"placeID:95301001:-1","name":"Sydney","disassembledName":"","type":"locality"}},"destination":{"id":"2000351","name":"Circular Quay, Sydney","disassembledName":"Circular Quay","type":"platform","coord":[-33.861351,151.210295],"arrivalTimePlanned":"2026-12-24T23:48:30Z","arrivalTimeEstimated":"2026-12-24T23:48:42Z","properties":{"platformName":"Platform 1"},"parent":{"id":"200020","name":"Circular Quay, Sydney","disassembledName":"Circular Quay","type":"stop"}},"transportation":{"product":{"class":100,"name":"footpath","iconId":100},"properties":{}},"stopSequence":[],"coords":[[-33.861296,151.210803],[-33.861295,151.210793],[-33.861302,151.210792],[-33.8613,151.210773],[-33.861358,151.210765],[-33.861338,151.210555],[-33.861396,151.210547],[-33.861394,151.210528],[-33.861388,151.210529],[-33.861377,151.210423],[-33.861384,151.210422],[-33.861384,151.210415],[-33.861368,151.210417],[-33.861356,151.210294]],"footPathInfo":[{"position":"IDEST","duration":120}]},{"duration":498,"realtimeStatus":["MONITORED"],"origin":{"id":"2000351","name":"Circular Quay, Platform 1, Sydney","disassembledName":"Circular Quay, Platform 1","type":"platform","coord":[-33.861351,151.210295],"departureTimePlanned":"2026-12-24T23:48:30Z","departureTimeEstimated":"2026-12-24T23:48:42Z","properties":{"platformName":"Platform 1"},"parent":{"id":"200020","name":"Circular Quay, Platform 1, Sydney","disassembledName":"Circular Quay, Platform 1","type":"stop"}},"destination":{"id":"2000339","name":"Central Station, Platform 19, Sydney","disassembledName":"Central Station, Platform 19","type":"platform","coord":[-33.884094,151.20706],"arrivalTimePlanned":"2026-12-24T23:57:00Z","arrivalTimeEstimated":"2026-12-24T23:57:00Z","properties":{"platformName":"Platform 19"},"parent":{"id":"200060","name":"Central Station, Platform 19, Sydney","disassembledName":"Central Station, Platform 19","type":"stop"}},"transportation":{"disassembledName":"T2","number":"T2 Leppington & Inner West Line","iconId":1,"product":{"id":1,"class":1,"name":"Sydney Trains Network","iconId":1},"destination":{"name":"Leppington via Granville"},"properties":{"RealtimeTripId":"716H.1671.114.64.A.8.93920807"}},"stopSequence":[{"id":"2000351","name":"Circular Quay, Platform 1, Sydney","disassembledName":"Circular Quay, Platform 1","type":"platform","coord":[-33.861351,151.210295],"departureTimePlanned":"2026-12-24T23:48:30Z","departureTimeEstimated":"2026-12-24T23:48:42Z","properties":{"platformName":"Platform 1"},"parent":{"id":"200020","name":"Circular Quay, Platform 1, Sydney","disassembledName":"Circular Quay, Platform 1","type":"stop"}},{"id":"2000405","name":"Wynyard Station, Platform 5, Sydney","disassembledName":"Wynyard Station, Platform 5","type":"platform","coord":[-33.86587,151.205916],"arrivalTimePlanned":"2026-12-24T23:50:18Z","arrivalTimeEstimated":"2026-12-24T23:50:30Z","departureTimePlanned":"2026-12-24T23:51:00Z","departureTimeEstimated":"2026-12-24T23:51:00Z","properties":{"platformName":"Platform 5"},"parent":{"id":"200080","name":"Wynyard Station, Platform 5, Sydney","disassembledName":"Wynyard Station, Platform 5","type":"stop"}},{"id":"2000391","name":"Town Hall Station, Platform 1, Sydney","disassembledName":"Town Hall Station, Platform 1","type":"platform","coord":[-33.873637,151.206967],"arrivalTimePlanned":"2026-12-24T23:53:00Z","arrivalTimeEstimated":"2026-12-24T23:53:00Z","departureTimePlanned":"2026-12-24T23:54:00Z","departureTimeEstimated":"2026-12-24T23:54:00Z","properties":{"platformName":"Platform 1"},"parent":{"id":"200070","name":"Town Hall Station, Platform 1, Sydney","disassembledName":"Town Hall Station, Platform 1","type":"stop"}},{"id":"2000339","name":"Central Station, Platform 19, Sydney","disassembledName":"Central Station, Platform 19","type":"platform","coord":[-33.884094,151.20706],"arrivalTimePlanned":"2026-12-24T23:57:00Z","arrivalTimeEstimated":"2026-12-24T23:57:00Z","properties":{"platformName":"Platform 19"},"parent":{"id":"200060","name":"Central Station, Platform 19, Sydney","disassembledName":"Central Station, Platform 19","type":"stop"}}],"coords":[[-33.86134,151.210298],[-33.861119,151.207782],[-33.861305,151.206864],[-33.861659,151.20623],[-33.862398,151.205632],[-33.863161,151.205467],[-33.864606,151.205688],[-33.86543,151.205902],[-33.866891,151.206028],[-33.868024,151.205981],[-33.869715,151.206268],[-33.870736,151.206871],[-33.872562,151.207107],[-33.873647,151.207029],[-33.874796,151.206797],[-33.875548,151.206736],[-33.876493,151.20727],[-33.87727,151.208244],[-33.877848,151.208684],[-33.878445,151.208889],[-33.880181,151.208665],[-33.881614,151.208256],[-33.882567,151.207968],[-33.883125,151.207755],[-33.883623,151.207459],[-33.884107,151.207088]],"footPathInfo":[{"position":"AFTER","duration":180}]},{"duration":1116,"realtimeStatus":["MONITORED"],"origin":{"id":"2000447","name":"Central Chalmers Street Light Rail, Sydney","disassembledName":"Central Chalmers Street Light Rail","type":"platform","coord":[-33.884226,151.207671],"departureTimePlanned":"2026-12-24T23:59:00Z","departureTimeEstimated":"2026-12-25T00:01:48Z","properties":{"platformName":"Central Chalmers Street Light Rail"},"parent":{"id":"200060","name":"Central Chalmers Street Light Rail, Sydney","disassembledName":"Central Chalmers Street Light Rail","type":"stop"}},"destination":{"id":"2031201","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"platform","coord":[-33.917118,151.240544],"arrivalTimePlanned":"2026-12-25T00:16:30Z","arrivalTimeEstimated":"2026-12-25T00:20:24Z","properties":{"platformName":"Randwick Light Rail"},"parent":{"id":"2031167","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"stop"}},"transportation":{"disassembledName":"L2","number":"L2 Randwick Line","iconId":13,"product":{"id":13,"class":4,"name":"Sydney Light Rail Network","iconId":4},"destination":{"name":"Randwick"},"properties":{"RealtimeTripId":"47650-77214:1000"}},"stopSequence":[{"id":"2000447","name":"Central Chalmers Street Light Rail, Sydney","disassembledName":"Central Chalmers Street Light Rail","type":"platform","coord":[-33.884226,151.207671],"departureTimePlanned":"2026-12-24T23:59:00Z","departureTimeEstimated":"2026-12-25T00:01:48Z","properties":{"platformName":"Central Chalmers Street Light Rail"},"parent":{"id":"200060","name":"Central Chalmers Street Light Rail, Sydney","disassembledName":"Central Chalmers Street Light Rail","type":"stop"}},{"id":"2010108","name":"Surry Hills Light Rail, Surry Hills","disassembledName":"Surry Hills Light Rail","type":"platform","coord":[-33.888073,151.211901],"arrivalTimePlanned":"2026-12-25T00:01:12Z","arrivalTimeEstimated":"2026-12-25T00:04:48Z","departureTimePlanned":"2026-12-25T00:01:18Z","departureTimeEstimated":"2026-12-25T00:04:54Z","properties":{"platformName":"Surry Hills Light Rail"},"parent":{"id":"201029","name":"Surry Hills Light Rail, Surry Hills","disassembledName":"Surry Hills Light Rail","type":"stop"}},{"id":"2021101","name":"Moore Park Light Rail, Moore Park","disassembledName":"Moore Park Light Rail","type":"platform","coord":[-33.893662,151.221792],"arrivalTimePlanned":"2026-12-25T00:04:00Z","arrivalTimeEstimated":"2026-12-25T00:08:24Z","departureTimePlanned":"2026-12-25T00:04:48Z","departureTimeEstimated":"2026-12-25T00:09:12Z","properties":{"platformName":"Moore Park Light Rail"},"parent":{"id":"202195","name":"Moore Park Light Rail, Moore Park","disassembledName":"Moore Park Light Rail","type":"stop"}},{"id":"2021103","name":"Royal Randwick Light Rail, Centennial Park","disassembledName":"Royal Randwick Light Rail","type":"platform","coord":[-33.905168,151.228854],"arrivalTimePlanned":"2026-12-25T00:08:18Z","arrivalTimeEstimated":"2026-12-25T00:12:42Z","departureTimePlanned":"2026-12-25T00:08:24Z","departureTimeEstimated":"2026-12-25T00:12:48Z","properties":{"platformName":"Royal Randwick Light Rail"},"parent":{"id":"202158","name":"Royal Randwick Light Rail, Centennial Park","disassembledName":"Royal Randwick Light Rail","type":"stop"}},{"id":"2031197","name":"Wansey Road Light Rail, Randwick","disassembledName":"Wansey Road Light Rail","type":"platform","coord":[-33.910526,151.235225],"arrivalTimePlanned":"2026-12-25T00:10:30Z","arrivalTimeEstimated":"2026-12-25T00:15:36Z","departureTimePlanned":"2026-12-25T00:10:36Z","departureTimeEstimated":"2026-12-25T00:15:42Z","properties":{"platformName":"Wansey Road Light Rail"},"parent":{"id":"2031157","name":"Wansey Road Light Rail, Randwick","disassembledName":"Wansey Road Light Rail","type":"stop"}},{"id":"2031199","name":"UNSW High Street Light Rail, Randwick","disassembledName":"UNSW High Street Light Rail","type":"platform","coord":[-33.916335,151.235545],"arrivalTimePlanned":"2026-12-25T00:13:00Z","arrivalTimeEstimated":"2026-12-25T00:18:12Z","departureTimePlanned":"2026-12-25T00:13:00Z","departureTimeEstimated":"2026-12-25T00:18:18Z","properties":{"platformName":"UNSW High Street Light Rail"},"parent":{"id":"2031156","name":"UNSW High Street Light Rail, Randwick","disassembledName":"UNSW High Street Light Rail","type":"stop"}},{"id":"2031201","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"platform","coord":[-33.917118,151.240544],"arrivalTimePlanned":"2026-12-25T00:16:30Z","arrivalTimeEstimated":"2026-12-25T00:20:24Z","properties":{"platformName":"Randwick Light Rail"},"parent":{"id":"2031167","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"stop"}}],"coords":[[-33.884216,151.207656],[-33.885124,151.206989],[-33.885618,151.206996],[-33.885776,151.207117],[-33.886576,151.208435],[-33.887722,151.211118],[-33.888692,151.213067],[-33.889139,151.213966],[-33.88961,151.215158],[-33.889881,151.217103],[-33.890155,151.21907],[-33.890263,151.219505],[-33.89104,151.220999],[-33.891201,151.221187],[-33.891401,151.22131],[-33.89249,151.221566],[-33.893657,151.221825],[-33.895547,151.222089],[-33.897679,151.222447],[-33.899984,151.222823],[-33.900985,151.222955],[-33.901399,151.223174],[-33.901965,151.223739],[-33.903545,151.225636],[-33.903812,151.226115],[-33.904123,151.226816],[-33.904736,151.227834],[-33.905869,151.230713],[-33.90601,151.230949],[-33.906225,151.23106],[-33.906407,151.231134],[-33.906606,151.231407],[-33.907459,151.233011],[-33.907716,151.233386],[-33.9081,151.233778],[-33.909172,151.234416],[-33.910082,151.234891],[-33.910897,151.23558],[-33.911038,151.235649],[-33.912156,151.235468],[-33.915994,151.234761],[-33.916152,151.234788],[-33.916253,151.234919],[-33.916468,151.236333],[-33.917094,151.24055]]},{"duration":180,"distance":112,"origin":{"id":"2031201","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"platform","coord":[-33.917118,151.240544],"departureTimePlanned":"2026-12-25T00:16:30Z","departureTimeEstimated":"2026-12-25T00:20:24Z","properties":{"platformName":"Randwick Light Rail"},"parent":{"id":"2031167","name":"Randwick Light Rail, Randwick","disassembledName":"Randwick Light Rail","type":"stop"}},"destination":{"id":"coord:4892202:3761090:GDAV:149 Belmore Rd, Randwick:0","name":"149 Belmore Rd, Randwick","disassembledName":"149 Belmore Rd","type":"address","coord":[-33.91725,151.241426],"arrivalTimePlanned":"2026-12-25T00:19:30Z","arrivalTimeEstimated":"2026-12-25T00:23:24Z","parent":{"id":"placeID:95350013:-1","name":"Randwick","disassembledName":"","type":"locality"}},"transportation":{"product":{"class":100,"name":"footpath","iconId":100},"properties":{}},"stopSequence":[],"coords":[[-33.91711,151.240547],[-33.917161,151.240906],[-33.917182,151.240902],[-33.917203,151.241057],[-33.91716,151.241061],[-33.917137,151.241066],[-33.917155,151.241189],[-33.917066,151.241206],[-33.917061,151.241291],[-33.917104,151.241295],[-33.917149,151.241332],[-33.91725,151.241424]],"footPathInfo":[{"position":"BEFORE","duration":60}]}]}]}
+{
+	"journeys": [
+		{
+			"legs": [
+				{
+					"duration": 240,
+					"distance": 82,
+					"origin": {
+						"id": "coord:4889623:3754763:GDAV:Platform, Sydney:1",
+						"name": "Platform, Sydney",
+						"disassembledName": "Platform",
+						"type": "address",
+						"coord": [-33.861297, 151.2108],
+						"departureTimePlanned": "2026-12-24T23:44:30Z",
+						"departureTimeEstimated": "2026-12-24T23:44:42Z",
+						"parent": {
+							"id": "placeID:95301001:-1",
+							"name": "Sydney",
+							"disassembledName": "",
+							"type": "locality"
+						}
+					},
+					"destination": {
+						"id": "2000351",
+						"name": "Circular Quay, Sydney",
+						"disassembledName": "Circular Quay",
+						"type": "platform",
+						"coord": [-33.861351, 151.210295],
+						"arrivalTimePlanned": "2026-12-24T23:48:30Z",
+						"arrivalTimeEstimated": "2026-12-24T23:48:42Z",
+						"properties": { "platformName": "Platform 1" },
+						"parent": {
+							"id": "200020",
+							"name": "Circular Quay, Sydney",
+							"disassembledName": "Circular Quay",
+							"type": "stop"
+						}
+					},
+					"transportation": {
+						"product": {
+							"class": 100,
+							"name": "footpath",
+							"iconId": 100
+						},
+						"properties": {}
+					},
+					"stopSequence": [],
+					"coords": [
+						[-33.861296, 151.210803],
+						[-33.861295, 151.210793],
+						[-33.861302, 151.210792],
+						[-33.8613, 151.210773],
+						[-33.861358, 151.210765],
+						[-33.861338, 151.210555],
+						[-33.861396, 151.210547],
+						[-33.861394, 151.210528],
+						[-33.861388, 151.210529],
+						[-33.861377, 151.210423],
+						[-33.861384, 151.210422],
+						[-33.861384, 151.210415],
+						[-33.861368, 151.210417],
+						[-33.861356, 151.210294]
+					],
+					"footPathInfo": [{ "position": "IDEST", "duration": 120 }]
+				},
+				{
+					"duration": 498,
+					"realtimeStatus": ["MONITORED"],
+					"origin": {
+						"id": "2000351",
+						"name": "Circular Quay, Platform 1, Sydney",
+						"disassembledName": "Circular Quay, Platform 1",
+						"type": "platform",
+						"coord": [-33.861351, 151.210295],
+						"departureTimePlanned": "2026-12-24T23:48:30Z",
+						"departureTimeEstimated": "2026-12-24T23:48:42Z",
+						"properties": { "platformName": "Platform 1" },
+						"parent": {
+							"id": "200020",
+							"name": "Circular Quay, Platform 1, Sydney",
+							"disassembledName": "Circular Quay, Platform 1",
+							"type": "stop"
+						}
+					},
+					"destination": {
+						"id": "2000339",
+						"name": "Central Station, Platform 19, Sydney",
+						"disassembledName": "Central Station, Platform 19",
+						"type": "platform",
+						"coord": [-33.884094, 151.20706],
+						"arrivalTimePlanned": "2026-12-24T23:57:00Z",
+						"arrivalTimeEstimated": "2026-12-24T23:57:00Z",
+						"properties": { "platformName": "Platform 19" },
+						"parent": {
+							"id": "200060",
+							"name": "Central Station, Platform 19, Sydney",
+							"disassembledName": "Central Station, Platform 19",
+							"type": "stop"
+						}
+					},
+					"transportation": {
+						"disassembledName": "T2",
+						"number": "T2 Leppington & Inner West Line",
+						"iconId": 1,
+						"product": {
+							"id": 1,
+							"class": 1,
+							"name": "Sydney Trains Network",
+							"iconId": 1
+						},
+						"destination": { "name": "Leppington via Granville" },
+						"properties": {
+							"RealtimeTripId": "716H.1671.114.64.A.8.93920807"
+						}
+					},
+					"stopSequence": [
+						{
+							"id": "2000351",
+							"name": "Circular Quay, Platform 1, Sydney",
+							"disassembledName": "Circular Quay, Platform 1",
+							"type": "platform",
+							"coord": [-33.861351, 151.210295],
+							"departureTimePlanned": "2026-12-24T23:48:30Z",
+							"departureTimeEstimated": "2026-12-24T23:48:42Z",
+							"properties": { "platformName": "Platform 1" },
+							"parent": {
+								"id": "200020",
+								"name": "Circular Quay, Platform 1, Sydney",
+								"disassembledName": "Circular Quay, Platform 1",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2000405",
+							"name": "Wynyard Station, Platform 5, Sydney",
+							"disassembledName": "Wynyard Station, Platform 5",
+							"type": "platform",
+							"coord": [-33.86587, 151.205916],
+							"arrivalTimePlanned": "2026-12-24T23:50:18Z",
+							"arrivalTimeEstimated": "2026-12-24T23:50:30Z",
+							"departureTimePlanned": "2026-12-24T23:51:00Z",
+							"departureTimeEstimated": "2026-12-24T23:51:00Z",
+							"properties": { "platformName": "Platform 5" },
+							"parent": {
+								"id": "200080",
+								"name": "Wynyard Station, Platform 5, Sydney",
+								"disassembledName": "Wynyard Station, Platform 5",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2000391",
+							"name": "Town Hall Station, Platform 1, Sydney",
+							"disassembledName": "Town Hall Station, Platform 1",
+							"type": "platform",
+							"coord": [-33.873637, 151.206967],
+							"arrivalTimePlanned": "2026-12-24T23:53:00Z",
+							"arrivalTimeEstimated": "2026-12-24T23:53:00Z",
+							"departureTimePlanned": "2026-12-24T23:54:00Z",
+							"departureTimeEstimated": "2026-12-24T23:54:00Z",
+							"properties": { "platformName": "Platform 1" },
+							"parent": {
+								"id": "200070",
+								"name": "Town Hall Station, Platform 1, Sydney",
+								"disassembledName": "Town Hall Station, Platform 1",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2000339",
+							"name": "Central Station, Platform 19, Sydney",
+							"disassembledName": "Central Station, Platform 19",
+							"type": "platform",
+							"coord": [-33.884094, 151.20706],
+							"arrivalTimePlanned": "2026-12-24T23:57:00Z",
+							"arrivalTimeEstimated": "2026-12-24T23:57:00Z",
+							"properties": { "platformName": "Platform 19" },
+							"parent": {
+								"id": "200060",
+								"name": "Central Station, Platform 19, Sydney",
+								"disassembledName": "Central Station, Platform 19",
+								"type": "stop"
+							}
+						}
+					],
+					"coords": [
+						[-33.86134, 151.210298],
+						[-33.861119, 151.207782],
+						[-33.861305, 151.206864],
+						[-33.861659, 151.20623],
+						[-33.862398, 151.205632],
+						[-33.863161, 151.205467],
+						[-33.864606, 151.205688],
+						[-33.86543, 151.205902],
+						[-33.866891, 151.206028],
+						[-33.868024, 151.205981],
+						[-33.869715, 151.206268],
+						[-33.870736, 151.206871],
+						[-33.872562, 151.207107],
+						[-33.873647, 151.207029],
+						[-33.874796, 151.206797],
+						[-33.875548, 151.206736],
+						[-33.876493, 151.20727],
+						[-33.87727, 151.208244],
+						[-33.877848, 151.208684],
+						[-33.878445, 151.208889],
+						[-33.880181, 151.208665],
+						[-33.881614, 151.208256],
+						[-33.882567, 151.207968],
+						[-33.883125, 151.207755],
+						[-33.883623, 151.207459],
+						[-33.884107, 151.207088]
+					],
+					"footPathInfo": [{ "position": "AFTER", "duration": 180 }]
+				},
+				{
+					"duration": 1116,
+					"realtimeStatus": ["MONITORED"],
+					"origin": {
+						"id": "2000447",
+						"name": "Central Chalmers Street Light Rail, Sydney",
+						"disassembledName": "Central Chalmers Street Light Rail",
+						"type": "platform",
+						"coord": [-33.884226, 151.207671],
+						"departureTimePlanned": "2026-12-24T23:59:00Z",
+						"departureTimeEstimated": "2026-12-25T00:01:48Z",
+						"properties": {
+							"platformName": "Central Chalmers Street Light Rail"
+						},
+						"parent": {
+							"id": "200060",
+							"name": "Central Chalmers Street Light Rail, Sydney",
+							"disassembledName": "Central Chalmers Street Light Rail",
+							"type": "stop"
+						}
+					},
+					"destination": {
+						"id": "2031201",
+						"name": "Randwick Light Rail, Randwick",
+						"disassembledName": "Randwick Light Rail",
+						"type": "platform",
+						"coord": [-33.917118, 151.240544],
+						"arrivalTimePlanned": "2026-12-25T00:16:30Z",
+						"arrivalTimeEstimated": "2026-12-25T00:20:24Z",
+						"properties": { "platformName": "Randwick Light Rail" },
+						"parent": {
+							"id": "2031167",
+							"name": "Randwick Light Rail, Randwick",
+							"disassembledName": "Randwick Light Rail",
+							"type": "stop"
+						}
+					},
+					"transportation": {
+						"disassembledName": "L2",
+						"number": "L2 Randwick Line",
+						"iconId": 13,
+						"product": {
+							"id": 13,
+							"class": 4,
+							"name": "Sydney Light Rail Network",
+							"iconId": 4
+						},
+						"destination": { "name": "Randwick" },
+						"properties": { "RealtimeTripId": "47650-77214:1000" }
+					},
+					"stopSequence": [
+						{
+							"id": "2000447",
+							"name": "Central Chalmers Street Light Rail, Sydney",
+							"disassembledName": "Central Chalmers Street Light Rail",
+							"type": "platform",
+							"coord": [-33.884226, 151.207671],
+							"departureTimePlanned": "2026-12-24T23:59:00Z",
+							"departureTimeEstimated": "2026-12-25T00:01:48Z",
+							"properties": {
+								"platformName": "Central Chalmers Street Light Rail"
+							},
+							"parent": {
+								"id": "200060",
+								"name": "Central Chalmers Street Light Rail, Sydney",
+								"disassembledName": "Central Chalmers Street Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2010108",
+							"name": "Surry Hills Light Rail, Surry Hills",
+							"disassembledName": "Surry Hills Light Rail",
+							"type": "platform",
+							"coord": [-33.888073, 151.211901],
+							"arrivalTimePlanned": "2026-12-25T00:01:12Z",
+							"arrivalTimeEstimated": "2026-12-25T00:04:48Z",
+							"departureTimePlanned": "2026-12-25T00:01:18Z",
+							"departureTimeEstimated": "2026-12-25T00:04:54Z",
+							"properties": {
+								"platformName": "Surry Hills Light Rail"
+							},
+							"parent": {
+								"id": "201029",
+								"name": "Surry Hills Light Rail, Surry Hills",
+								"disassembledName": "Surry Hills Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2021101",
+							"name": "Moore Park Light Rail, Moore Park",
+							"disassembledName": "Moore Park Light Rail",
+							"type": "platform",
+							"coord": [-33.893662, 151.221792],
+							"arrivalTimePlanned": "2026-12-25T00:04:00Z",
+							"arrivalTimeEstimated": "2026-12-25T00:08:24Z",
+							"departureTimePlanned": "2026-12-25T00:04:48Z",
+							"departureTimeEstimated": "2026-12-25T00:09:12Z",
+							"properties": {
+								"platformName": "Moore Park Light Rail"
+							},
+							"parent": {
+								"id": "202195",
+								"name": "Moore Park Light Rail, Moore Park",
+								"disassembledName": "Moore Park Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2021103",
+							"name": "Royal Randwick Light Rail, Centennial Park",
+							"disassembledName": "Royal Randwick Light Rail",
+							"type": "platform",
+							"coord": [-33.905168, 151.228854],
+							"arrivalTimePlanned": "2026-12-25T00:08:18Z",
+							"arrivalTimeEstimated": "2026-12-25T00:12:42Z",
+							"departureTimePlanned": "2026-12-25T00:08:24Z",
+							"departureTimeEstimated": "2026-12-25T00:12:48Z",
+							"properties": {
+								"platformName": "Royal Randwick Light Rail"
+							},
+							"parent": {
+								"id": "202158",
+								"name": "Royal Randwick Light Rail, Centennial Park",
+								"disassembledName": "Royal Randwick Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2031197",
+							"name": "Wansey Road Light Rail, Randwick",
+							"disassembledName": "Wansey Road Light Rail",
+							"type": "platform",
+							"coord": [-33.910526, 151.235225],
+							"arrivalTimePlanned": "2026-12-25T00:10:30Z",
+							"arrivalTimeEstimated": "2026-12-25T00:15:36Z",
+							"departureTimePlanned": "2026-12-25T00:10:36Z",
+							"departureTimeEstimated": "2026-12-25T00:15:42Z",
+							"properties": {
+								"platformName": "Wansey Road Light Rail"
+							},
+							"parent": {
+								"id": "2031157",
+								"name": "Wansey Road Light Rail, Randwick",
+								"disassembledName": "Wansey Road Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2031199",
+							"name": "UNSW High Street Light Rail, Randwick",
+							"disassembledName": "UNSW High Street Light Rail",
+							"type": "platform",
+							"coord": [-33.916335, 151.235545],
+							"arrivalTimePlanned": "2026-12-25T00:13:00Z",
+							"arrivalTimeEstimated": "2026-12-25T00:18:12Z",
+							"departureTimePlanned": "2026-12-25T00:13:00Z",
+							"departureTimeEstimated": "2026-12-25T00:18:18Z",
+							"properties": {
+								"platformName": "UNSW High Street Light Rail"
+							},
+							"parent": {
+								"id": "2031156",
+								"name": "UNSW High Street Light Rail, Randwick",
+								"disassembledName": "UNSW High Street Light Rail",
+								"type": "stop"
+							}
+						},
+						{
+							"id": "2031201",
+							"name": "Randwick Light Rail, Randwick",
+							"disassembledName": "Randwick Light Rail",
+							"type": "platform",
+							"coord": [-33.917118, 151.240544],
+							"arrivalTimePlanned": "2026-12-25T00:16:30Z",
+							"arrivalTimeEstimated": "2026-12-25T00:20:24Z",
+							"properties": {
+								"platformName": "Randwick Light Rail"
+							},
+							"parent": {
+								"id": "2031167",
+								"name": "Randwick Light Rail, Randwick",
+								"disassembledName": "Randwick Light Rail",
+								"type": "stop"
+							}
+						}
+					],
+					"coords": [
+						[-33.884216, 151.207656],
+						[-33.885124, 151.206989],
+						[-33.885618, 151.206996],
+						[-33.885776, 151.207117],
+						[-33.886576, 151.208435],
+						[-33.887722, 151.211118],
+						[-33.888692, 151.213067],
+						[-33.889139, 151.213966],
+						[-33.88961, 151.215158],
+						[-33.889881, 151.217103],
+						[-33.890155, 151.21907],
+						[-33.890263, 151.219505],
+						[-33.89104, 151.220999],
+						[-33.891201, 151.221187],
+						[-33.891401, 151.22131],
+						[-33.89249, 151.221566],
+						[-33.893657, 151.221825],
+						[-33.895547, 151.222089],
+						[-33.897679, 151.222447],
+						[-33.899984, 151.222823],
+						[-33.900985, 151.222955],
+						[-33.901399, 151.223174],
+						[-33.901965, 151.223739],
+						[-33.903545, 151.225636],
+						[-33.903812, 151.226115],
+						[-33.904123, 151.226816],
+						[-33.904736, 151.227834],
+						[-33.905869, 151.230713],
+						[-33.90601, 151.230949],
+						[-33.906225, 151.23106],
+						[-33.906407, 151.231134],
+						[-33.906606, 151.231407],
+						[-33.907459, 151.233011],
+						[-33.907716, 151.233386],
+						[-33.9081, 151.233778],
+						[-33.909172, 151.234416],
+						[-33.910082, 151.234891],
+						[-33.910897, 151.23558],
+						[-33.911038, 151.235649],
+						[-33.912156, 151.235468],
+						[-33.915994, 151.234761],
+						[-33.916152, 151.234788],
+						[-33.916253, 151.234919],
+						[-33.916468, 151.236333],
+						[-33.917094, 151.24055]
+					]
+				},
+				{
+					"duration": 180,
+					"distance": 112,
+					"origin": {
+						"id": "2031201",
+						"name": "Randwick Light Rail, Randwick",
+						"disassembledName": "Randwick Light Rail",
+						"type": "platform",
+						"coord": [-33.917118, 151.240544],
+						"departureTimePlanned": "2026-12-25T00:16:30Z",
+						"departureTimeEstimated": "2026-12-25T00:20:24Z",
+						"properties": { "platformName": "Randwick Light Rail" },
+						"parent": {
+							"id": "2031167",
+							"name": "Randwick Light Rail, Randwick",
+							"disassembledName": "Randwick Light Rail",
+							"type": "stop"
+						}
+					},
+					"destination": {
+						"id": "coord:4892202:3761090:GDAV:149 Belmore Rd, Randwick:0",
+						"name": "149 Belmore Rd, Randwick",
+						"disassembledName": "149 Belmore Rd",
+						"type": "address",
+						"coord": [-33.91725, 151.241426],
+						"arrivalTimePlanned": "2026-12-25T00:19:30Z",
+						"arrivalTimeEstimated": "2026-12-25T00:23:24Z",
+						"parent": {
+							"id": "placeID:95350013:-1",
+							"name": "Randwick",
+							"disassembledName": "",
+							"type": "locality"
+						}
+					},
+					"transportation": {
+						"product": {
+							"class": 100,
+							"name": "footpath",
+							"iconId": 100
+						},
+						"properties": {}
+					},
+					"stopSequence": [],
+					"coords": [
+						[-33.91711, 151.240547],
+						[-33.917161, 151.240906],
+						[-33.917182, 151.240902],
+						[-33.917203, 151.241057],
+						[-33.91716, 151.241061],
+						[-33.917137, 151.241066],
+						[-33.917155, 151.241189],
+						[-33.917066, 151.241206],
+						[-33.917061, 151.241291],
+						[-33.917104, 151.241295],
+						[-33.917149, 151.241332],
+						[-33.91725, 151.241424]
+					],
+					"footPathInfo": [{ "position": "BEFORE", "duration": 60 }]
+				}
+			]
+		}
+	]
+}

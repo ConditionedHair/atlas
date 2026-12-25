@@ -1,33 +1,35 @@
 {
-  "name": "atlas",
-  "private": true,
-  "version": "0.0.2",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "dev:lan": "vite --host 0.0.0.0 --port 5173 --strictPort",
-    "build": "npm run typecheck && vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "check:transit": "node --env-file=relay/.env.local relay/check.ts",
-    "qr": "evenhub qr --url http://$(ipconfig getifaddr en0):5173",
-    "qr:probe": "evenhub qr --url \"http://$(ipconfig getifaddr en0):5173/?probe=1\"",
-    "pack": "npm run build && evenhub pack app.json dist -o atlas.ehpk",
-    "simulate": "evenhub-simulator http://localhost:5173 --automation-port 9898"
-  },
-  "dependencies": {
-    "@evenrealities/even_hub_sdk": "^0.0.16",
-    "@mapbox/vector-tile": "^3.0.0",
-    "mapbox-gl": "^3.37.1",
-    "pbf": "^5.2.1",
-    "preact": "^11.3.0"
-  },
-  "devDependencies": {
-    "@evenrealities/evenhub-cli": "^0.3.1",
-    "@evenrealities/evenhub-simulator": "^0.9.5",
-    "happy-dom": "^21.0.4",
-    "typescript": "^7.1.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2"
-  }
+	"name": "atlas",
+	"private": true,
+	"version": "0.0.2",
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"dev:lan": "vite --host 0.0.0.0 --port 5173 --strictPort",
+		"build": "npm run typecheck && vite build",
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit",
+		"check:transit": "node --env-file=relay/.env.local relay/check.ts",
+		"qr": "evenhub qr --url http://$(ipconfig getifaddr en0):5173",
+		"qr:probe": "evenhub qr --url \"http://$(ipconfig getifaddr en0):5173/?probe=1\"",
+		"pack": "npm run build && evenhub pack app.json dist -o atlas.ehpk",
+		"simulate": "evenhub-simulator http://localhost:5173 --automation-port 9898",
+		"format": "prettier --write ."
+	},
+	"dependencies": {
+		"@evenrealities/even_hub_sdk": "^0.0.16",
+		"@mapbox/vector-tile": "^3.0.0",
+		"mapbox-gl": "^3.37.1",
+		"pbf": "^5.2.1",
+		"preact": "^11.3.0"
+	},
+	"devDependencies": {
+		"@evenrealities/evenhub-cli": "^0.3.1",
+		"@evenrealities/evenhub-simulator": "^0.9.5",
+		"happy-dom": "^21.0.4",
+		"prettier": "^3.10.3",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.4",
+		"vitest": "^5.1.2"
+	}
 }

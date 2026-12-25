@@ -9,32 +9,35 @@ import type { LatLon } from '../location/geo'
 import type { LimitUnit } from '../units'
 
 export type SpeedLimit =
-  | { kind: 'limit'; value: number; unit: LimitUnit }
-  | { kind: 'none' } // road has no posted limit
-  | { kind: 'unknown' }
+	| { kind: 'limit'; value: number; unit: LimitUnit }
+	| { kind: 'none' } // road has no posted limit
+	| { kind: 'unknown' }
 
 export const UNKNOWN_LIMIT: SpeedLimit = { kind: 'unknown' }
 
 /** Parse one maxspeed annotation entry. Anything unexpected is "unknown". */
 export function parseMaxspeed(entry: unknown): SpeedLimit {
-  const { none, unknown, speed, unit } = asObject(entry)
-  if (none === true) return { kind: 'none' }
-  if (unknown === true) return UNKNOWN_LIMIT
-  const value = Math.round(Number(speed))
-  if (!Number.isFinite(value) || Number(speed) <= 0) return UNKNOWN_LIMIT
-  switch (String(unit ?? 'km/h').toLowerCase()) {
-    case 'mph': return { kind: 'limit', value, unit: 'mph' }
-    case 'km/h':
-    case 'kmh':
-    case 'kph': return { kind: 'limit', value, unit: 'km/h' }
-    default: return UNKNOWN_LIMIT
-  }
+	const { none, unknown, speed, unit } = asObject(entry)
+	if (none === true) return { kind: 'none' }
+	if (unknown === true) return UNKNOWN_LIMIT
+	const value = Math.round(Number(speed))
+	if (!Number.isFinite(value) || Number(speed) <= 0) return UNKNOWN_LIMIT
+	switch (String(unit ?? 'km/h').toLowerCase()) {
+		case 'mph':
+			return { kind: 'limit', value, unit: 'mph' }
+		case 'km/h':
+		case 'kmh':
+		case 'kph':
+			return { kind: 'limit', value, unit: 'km/h' }
+		default:
+			return UNKNOWN_LIMIT
+	}
 }
 
 export interface MatchResult {
-  limit: SpeedLimit
-  /** street name at the last matched point, if any */
-  road: string | null
+	limit: SpeedLimit
+	/** street name at the last matched point, if any */
+	road: string | null
 }
 
 /**
@@ -45,42 +48,56 @@ export interface MatchResult {
  * maxspeed array is the segment we are on now.
  */
 export function limitFromMatching(json: unknown): MatchResult | null {
-  const { code, matchings: rawMatchings, tracepoints } = asObject(json)
-  const matchings = asArray(rawMatchings)
-  if (code !== 'Ok' || !matchings.length) return null
-  // Unmatched points are null.
-  const lastPoint = asObject(asArray(tracepoints).findLast(Boolean))
-  const index = lastPoint.matchings_index
-  const matching = matchings[typeof index === 'number' ? index : matchings.length - 1]
-  if (!matching) return null
-  const road = asString(lastPoint.name).trim() || null
+	const { code, matchings: rawMatchings, tracepoints } = asObject(json)
+	const matchings = asArray(rawMatchings)
+	if (code !== 'Ok' || !matchings.length) return null
+	// Unmatched points are null.
+	const lastPoint = asObject(asArray(tracepoints).findLast(Boolean))
+	const index = lastPoint.matchings_index
+	const matching =
+		matchings[typeof index === 'number' ? index : matchings.length - 1]
+	if (!matching) return null
+	const road = asString(lastPoint.name).trim() || null
 
-  const lastLeg = asObject(asArray(asObject(matching).legs).at(-1))
-  const maxspeeds = asArray(asObject(lastLeg.annotation).maxspeed)
-  // Fallback: some responses also carry maxspeed on the tracepoint itself.
-  return { limit: parseMaxspeed(maxspeeds.length ? maxspeeds.at(-1) : lastPoint.maxspeed), road }
+	const lastLeg = asObject(asArray(asObject(matching).legs).at(-1))
+	const maxspeeds = asArray(asObject(lastLeg.annotation).maxspeed)
+	// Fallback: some responses also carry maxspeed on the tracepoint itself.
+	return {
+		limit: parseMaxspeed(
+			maxspeeds.length ? maxspeeds.at(-1) : lastPoint.maxspeed
+		),
+		road
+	}
 }
 
 export interface TracePoint extends LatLon {
-  /** ms since epoch */
-  t: number
-  accuracy?: number
+	/** ms since epoch */
+	t: number
+	accuracy?: number
 }
 
 /** Build the Map Matching request URL. Needs at least 2 points (max 100). */
-export function buildMatchUrl(points: TracePoint[], token: string, profile = 'mapbox/driving'): string {
-  const recent = points.slice(-100)
-  const coords = recent.map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';')
-  const radiuses = recent.map(p => Math.min(50, Math.max(5, Math.round(p.accuracy ?? 10)))).join(';')
-  const timestamps = recent.map(p => Math.floor(p.t / 1000)).join(';')
-  const query = new URLSearchParams({
-    annotations: 'maxspeed',
-    overview: 'full',
-    geometries: 'geojson',
-    radiuses,
-    timestamps,
-    tidy: 'true',
-    access_token: token,
-  })
-  return `https://api.mapbox.com/matching/v5/${profile}/${coords}.json?${query}`
+export function buildMatchUrl(
+	points: TracePoint[],
+	token: string,
+	profile = 'mapbox/driving'
+): string {
+	const recent = points.slice(-100)
+	const coords = recent
+		.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`)
+		.join(';')
+	const radiuses = recent
+		.map((p) => Math.min(50, Math.max(5, Math.round(p.accuracy ?? 10))))
+		.join(';')
+	const timestamps = recent.map((p) => Math.floor(p.t / 1000)).join(';')
+	const query = new URLSearchParams({
+		annotations: 'maxspeed',
+		overview: 'full',
+		geometries: 'geojson',
+		radiuses,
+		timestamps,
+		tidy: 'true',
+		access_token: token
+	})
+	return `https://api.mapbox.com/matching/v5/${profile}/${coords}.json?${query}`
 }

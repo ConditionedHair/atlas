@@ -16,6 +16,12 @@ import {
 	roadText,
 	type CruiseState
 } from './glasses/status-text'
+import {
+	nextReadout,
+	tripLine,
+	type Readout,
+	type TripLeft
+} from './glasses/trip-line'
 import { NO_TURN, turnModel, type TurnModel } from './glasses/turn'
 import { UNKNOWN_LIMIT, type SpeedLimit } from './limit/maxspeed'
 import { SpeedLimitService } from './limit/service'
@@ -51,7 +57,12 @@ import { phoneView } from './phone/view'
 import { DEMO_RELAY, demoFetch, startFakeTransit } from './transit/demo'
 import type { TravelMode } from './transit/mode'
 import { TransitPlanner } from './transit/planner'
-import { transitMessage, transitPanel, transitStateText } from './transit/text'
+import {
+	journeyLeft,
+	transitMessage,
+	transitPanel,
+	transitStateText
+} from './transit/text'
 import { TransitTrip } from './transit/trip'
 import {
 	createLastPositionSaver,
@@ -97,6 +108,7 @@ class AtlasApp {
 	private units: Units
 	private places: Place[]
 	private showDebug = false
+	private readout: Readout = 'arrival'
 	private lastFix: Fix | null = null
 	private lastFixAt = 0
 	private motion: Motion = { speed: 0, heading: null }
@@ -411,30 +423,32 @@ class AtlasApp {
 
 	private hudModel(): HudModel {
 		if (!this.lastFix) return hudModel(null, UNKNOWN_LIMIT, this.units)
-		if (this.transit.active) {
-			const { state, journey } = this.transit
-			const arrival =
-				state === 'running' && journey
-					? formatClock(new Date(journey.arrive))
-					: ''
-			return hudModel(
-				this.motion.speed,
-				this.currentLimit(),
-				this.units,
-				arrival
-			)
-		}
-		const { state, progress } = this.navigator
-		const arrival =
-			state === 'navigating' && progress
-				? arrivalTime(progress.remainingSeconds)
-				: ''
+		const left = this.tripLeft()
 		return hudModel(
 			this.motion.speed,
 			this.currentLimit(),
 			this.units,
-			arrival
+			left ? tripLine(this.readout, left, this.units) : ''
 		)
+	}
+
+	private tripLeft(): TripLeft | null {
+		if (this.transit.active) {
+			const { state, status, journey } = this.transit
+			if (state !== 'running' || !status || !journey) return null
+			return {
+				arrival: formatClock(new Date(journey.arrive)),
+				seconds: journeyLeft(journey, status, Date.now()).seconds,
+				metres: null
+			}
+		}
+		const { state, progress } = this.navigator
+		if (state !== 'navigating' || !progress) return null
+		return {
+			arrival: arrivalTime(progress.remainingSeconds),
+			seconds: progress.remainingSeconds,
+			metres: progress.remaining
+		}
 	}
 
 	private turnModel(): TurnModel {
@@ -752,7 +766,7 @@ class AtlasApp {
 			return this.onMenuItem(event.menuItemClickEvent.itemID)
 		switch (gestureOf(event)) {
 			case 'tap':
-				return void this.toggleUnits()
+				return this.switchReadout()
 			case 'double-tap':
 				return void this.exit()
 			case 'long-press':
@@ -783,6 +797,13 @@ class AtlasApp {
 			case 'journey':
 				return this.transit.choose(action.index)
 		}
+	}
+
+	private switchReadout(): void {
+		const left = this.tripLeft()
+		if (!left) return
+		this.readout = nextReadout(this.readout, left)
+		void this.render()
 	}
 
 	private async toggleUnits(): Promise<void> {

@@ -6,7 +6,7 @@ export interface HudModel {
 	unit: string
 	limit: string
 	over: boolean
-	arrival: string
+	tripLine: string
 }
 
 export const OVER_TOLERANCE = 2
@@ -15,7 +15,7 @@ export function hudModel(
 	metresPerSecond: number | null,
 	limit: SpeedLimit,
 	units: Units,
-	arrival = ''
+	tripLine = ''
 ): HudModel {
 	const speed =
 		metresPerSecond === null ? null : speedIn(metresPerSecond, units)
@@ -33,7 +33,7 @@ export function hudModel(
 		unit: unitLabel(units),
 		limit: limitText,
 		over,
-		arrival
+		tripLine
 	}
 }
 

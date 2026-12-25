@@ -30,6 +30,7 @@ import {
 } from './location/source'
 import { MapPanel } from './map/map-panel'
 import { predictPose, type Pose } from './map/predict'
+import { TurnApproach, closeFollowing } from './nav/approach'
 import type { Destination, Route } from './nav/directions'
 import { addStop, movePoint, removePoint } from './nav/itinerary'
 import { Navigator } from './nav/navigator'
@@ -111,6 +112,7 @@ class AtlasApp {
 	private readonly token: string | undefined
 	private readonly lastPosition: LastPosition | null
 	private readonly motionTracker = new MotionTracker()
+	private readonly turnApproach = new TurnApproach()
 	private readonly drivingDetector = new DrivingDetector()
 	private readonly limits: SpeedLimitService
 	private readonly navigator: Navigator
@@ -452,13 +454,18 @@ class AtlasApp {
 			: NO_TURN
 	}
 
-	private turnOf({ state, progress, points }: Navigator): TurnModel {
+	private turnOf({ state, progress, points, profile }: Navigator): TurnModel {
 		if (state === 'idle')
 			return { ...NO_TURN, street: this.limits.snapshot.road ?? '' }
 		if (state !== 'navigating' || !progress) return NO_TURN
-		const { next, toNext } = progress
+		const { next, afterNext, toNext } = progress
+		const { speed } = this.motion
 		const street = next?.type === 'arrive' ? points[0]?.name : next?.name
-		return turnModel(next, toNext, this.units, street)
+		return turnModel(next, toNext, this.units, street, {
+			speed,
+			near: this.turnApproach.isNear(next, toNext, speed),
+			following: closeFollowing(next, afterNext, profile)
+		})
 	}
 
 	private currentNotice(): string {

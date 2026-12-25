@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { NO_TURN, arrowFor, turnModel } from '../../src/glasses/turn'
+import {
+	NO_TURN,
+	TURN_WIDTH,
+	arrowFor,
+	turnColumns,
+	turnModel
+} from '../../src/glasses/turn'
 
 const step = (type: string, modifier?: string, exit?: number) => ({
 	type,
@@ -35,5 +41,34 @@ describe('turn panel', () => {
 			'80 m'
 		)
 		expect(turnModel(null, 8, 'mph')).toEqual(NO_TURN)
+	})
+	it('marks a near turn and the one after it', () => {
+		const model = turnModel(step('turn', 'left'), 120, 'kmh', 'Elm St', {
+			speed: 14,
+			near: true,
+			following: step('turn', 'right')
+		})
+		expect(model.near).toBe(true)
+		expect(model.then).toEqual({ kind: 'turn', angle: 90 })
+	})
+	it('says "now" earlier at speed', () => {
+		const approach = { speed: 14, near: true, following: null }
+		expect(
+			turnModel(step('turn', 'left'), 27, 'kmh', '', approach).distance
+		).toBe('now')
+	})
+	it.each([true, false])('keeps the columns apart, near: %s', (near) => {
+		const { arrowLeft, arrowSize, thenLeft, streetRoom } = turnColumns(
+			134,
+			near,
+			true
+		)
+		expect(arrowLeft).toBeGreaterThanOrEqual(0)
+		expect(arrowLeft + arrowSize).toBeLessThanOrEqual(thenLeft)
+		expect(thenLeft + 32).toBeLessThanOrEqual(134)
+		if (near)
+			expect(TURN_WIDTH - 2 - streetRoom).toBeGreaterThan(
+				arrowLeft + arrowSize
+			)
 	})
 })

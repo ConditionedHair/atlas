@@ -24,6 +24,7 @@ export interface Progress {
 	remaining: number
 	remainingSeconds: number
 	next: Step | null
+	afterNext: Step | null
 	toNext: number
 	road: string
 	limit: SpeedLimit
@@ -138,6 +139,12 @@ export class RouteTracker {
 			r.steps.find((step) => step.at > along && !isTrivial(step)) ??
 			r.steps.at(-1) ??
 			null
+		const afterNext =
+			next && next.type !== 'arrive'
+				? (r.steps
+						.slice(r.steps.indexOf(next) + 1)
+						.find((step) => !isTrivial(step)) ?? null)
+				: null
 		const road =
 			r.steps.findLast(
 				(step) => step.at <= along && step.type !== 'arrive'
@@ -148,6 +155,7 @@ export class RouteTracker {
 			remaining,
 			remainingSeconds,
 			next,
+			afterNext,
 			toNext: next ? Math.max(0, next.at - along) : remaining,
 			road,
 			limit: r.limits[seg],

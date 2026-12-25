@@ -25,19 +25,21 @@ On the phone, you pick the destination and route, then follow the trip:
 <table>
   <tr>
     <td width="50%" valign="top"><img src="docs/images/touch-normal.jpg" alt="The usual view during a trip"><br><b>During a trip</b><br>Before touching anything.</td>
-    <td width="50%" valign="top"><img src="docs/images/touch-tap.jpg" alt="The same view in miles"><br><b>Tap</b><br>Switches between km/h and mph, for speed, limit and distances.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-tap.jpg" alt="The same view, with the minutes left above the speed"><br><b>Tap</b><br>During a trip, switches the line above the speed between arrival time, time left and distance left. Miles or kilometres are chosen in Settings on the phone.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/images/touch-long-press.jpg" alt="The debug line in the middle"><br><b>Long-press</b><br>Shows or hides the debug line: GPS, limit source, distance off the route and map timing.</td>
-    <td width="50%" valign="top"><img src="docs/images/touch-menu.jpg" alt="The menu over the map"><br><b>Open the context menu</b><br>End the trip, switch route or save this spot. Without a trip, it lists your saved places.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-menu.jpg" alt="The menu over the map"><br><b>Open the context menu</b><br>Switch route, save this spot or end the trip, which comes last. Without a trip, it lists your saved places.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/images/touch-menu-scroll.jpg" alt="The second menu item highlighted"><br><b>Scroll in the menu</b><br>Moves to the next item. The chosen one is brighter.</td>
-    <td width="50%" valign="top"><img src="docs/images/touch-double-tap.jpg" alt="An empty display"><br><b>Double-tap</b><br>Exits Atlas and clears the display. The glasses may ask first.</td>
+    <td width="50%" valign="top"><img src="docs/images/touch-double-tap.jpg" alt="An empty display"><br><b>Double-tap</b><br>Asks to exit. Atlas keeps running until you confirm.</td>
   </tr>
 </table>
 
 ### Trips
+
+![The glasses just before a turn: the arrow on a bright tile](docs/images/glasses-near-turn.jpg)
 
 ![The glasses during a walk at the Eibsee: the route ahead on the map, the next turn and the walking speed](docs/images/glasses-walk.jpg)
 
@@ -49,7 +51,9 @@ On the phone, you pick the destination and route, then follow the trip:
 - **Undo:** ending a trip or removing a place can be undone for 7 seconds.
 - **Map:** it follows you on every screen frame, and turns with you during a trip. Drag it to look around; the arrow button at the top right brings it back.
 - **Start from the glasses:** open the context menu and pick a saved place. The menu shows up to 9, with Home and Office first.
-- **During a trip:** the top right shows the next turn, its distance and the street to turn onto. The arrival time is above the speed. The phone also shows time and distance left. The menu can end the trip or switch to another route.
+- **During a trip:** the top right shows the next turn, its distance and the street to turn onto. The arrival time is above the speed, and a tap changes it to the time or distance left. The phone also shows time and distance left. The menu can end the trip or switch to another route.
+- **Close to a turn:** about 10 seconds before it, and at least 30 m, the arrow gets bigger on a bright tile. It stays that way if you stop. `now` appears 2 seconds before the turn, and at least 15 m.
+- **Two quick turns:** a small `then` arrow shows the second one when it follows within 150 m by car, 80 m by bike or 40 m on foot. These numbers are in `src/nav/approach.ts`. They are starting values and still need tuning on real trips.
 - **Off route:** after 3 fixes in a row more than 35 m from the route (or driving the wrong way along it), the app asks for a new route.
 - **Offline:** the current route keeps working. Failed requests are retried after 5 s, then less often, up to once a minute.
 - **Saved places:** in Settings on the phone, give a name and an address, or tap **Use current location**. Mapbox allows search results for temporary use only, so an address is stored as you typed it and looked up again for each trip. Use the full address, including the city.
@@ -115,6 +119,10 @@ Checked in December 2026 (Product Terms of October 20, 2026):
 - Tiles may be cached on the device for up to 30 days, but not downloaded in bulk. Atlas keeps them in memory only.
 - The phone page shows the required credits for Mapbox and OpenStreetMap.
 - Section 1.2.2 asks for an additional license for applications "related to vehicle usage", even for non-production use. Check with Mapbox whether that covers your use in a car.
+
+### Exiting
+
+After a double-tap, Atlas stops when the glasses report the exit. The simulator doesn't report it, so 30 seconds after the double-tap Atlas also checks whether its page still exists, and stops if it is gone (`src/glasses/exit-check.ts`). This still needs checking on real glasses.
 
 ### Phase 0 probe
 

@@ -67,6 +67,10 @@ export class GlassesScreen {
 		console.error('createStartUpPageContainer failed:', result)
 	}
 
+	async isOpen(): Promise<boolean> {
+		return (await this.sendImage(CONTAINERS.hud, this.hudCanvas)) !== null
+	}
+
 	menuAction(itemId: number | undefined): MenuAction | undefined {
 		return this.menu.find((entry) => entry.id === itemId)?.action
 	}
@@ -81,12 +85,12 @@ export class GlassesScreen {
 		if (hudKey(hud) !== this.sentHud) {
 			this.sentHud = hudKey(hud)
 			drawHud(this.hudCanvas, hud)
-			await this.sendImage(CONTAINERS.hud, this.hudCanvas)
+			await this.queueImage(CONTAINERS.hud, this.hudCanvas)
 		}
 		if (turnKey(turn) !== this.sentTurn) {
 			this.sentTurn = turnKey(turn)
 			drawTurn(this.turnCanvas, turn)
-			await this.sendImage(CONTAINERS.turn, this.turnCanvas)
+			await this.queueImage(CONTAINERS.turn, this.turnCanvas)
 		}
 		const text = readText()
 		this.sendText(CONTAINERS.message, text.message)
@@ -138,15 +142,20 @@ export class GlassesScreen {
 		this.mapThrottle.invalidate()
 	}
 
-	private async sendImage(
+	private async queueImage(
 		container: Container,
 		canvas: HTMLCanvasElement
 	): Promise<void> {
-		void this.display.image(
-			container.id,
-			container.name,
-			await canvasToPng(canvas)
-		)
+		const png = await canvasToPng(canvas)
+		void this.display.image(container.id, container.name, png)
+	}
+
+	private async sendImage(
+		container: Container,
+		canvas: HTMLCanvasElement
+	): Promise<number | null> {
+		const png = await canvasToPng(canvas)
+		return this.display.image(container.id, container.name, png)
 	}
 
 	private sendText(container: Container, text: string): void {

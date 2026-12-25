@@ -7,6 +7,7 @@ import {
 import { parseConfig, type AppConfig } from './config'
 import { arrivalTime, clipLine, formatClock } from './format'
 import { hudModel, type HudModel } from './glasses/hud'
+import { ExitCheck } from './glasses/exit-check'
 import { gestureOf, isExit } from './glasses/input'
 import { buildMenu, type MenuEntry } from './glasses/menu'
 import { GlassesScreen } from './glasses/screen'
@@ -124,6 +125,7 @@ class AtlasApp {
 	private readonly token: string | undefined
 	private readonly lastPosition: LastPosition | null
 	private readonly motionTracker = new MotionTracker()
+	private readonly exitCheck = new ExitCheck()
 	private readonly turnApproach = new TurnApproach()
 	private readonly drivingDetector = new DrivingDetector()
 	private readonly limits: SpeedLimitService
@@ -222,6 +224,7 @@ class AtlasApp {
 		this.ticker = setInterval(() => {
 			void this.transit.tick()
 			void this.render()
+			void this.checkExit()
 		}, RENDER_INTERVAL_MS)
 		this.mapTicker = setInterval(() => this.updateMap(), MAP_INTERVAL_MS)
 		void this.render()
@@ -769,7 +772,7 @@ class AtlasApp {
 			case 'tap':
 				return this.switchReadout()
 			case 'double-tap':
-				return void this.bridge.shutDownPageContainer(1)
+				return this.askToExit()
 			case 'long-press':
 				this.showDebug = !this.showDebug
 				return void this.render()
@@ -811,6 +814,17 @@ class AtlasApp {
 		this.units = otherUnits(this.units)
 		await saveUnits(this.bridge, this.units)
 		void this.render()
+	}
+
+	private askToExit(): void {
+		this.exitCheck.request()
+		void this.bridge.shutDownPageContainer(1)
+	}
+
+	private async checkExit(): Promise<void> {
+		if (this.exiting || !this.exitCheck.isDue()) return
+		if (this.exitCheck.hasClosed(await this.screen.isOpen()))
+			await this.shutDown()
 	}
 
 	private async shutDown(): Promise<void> {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAP_HEIGHT, MARKER } from '../../src/map/map-image'
 import { SCALES, ScalePicker, ZOOM_IN_DELAY_MS } from '../../src/map/scale'
 
 const [near, middle, far] = SCALES.map(scale => scale.metresPerPixel)
@@ -8,6 +9,12 @@ describe('ScalePicker', () => {
     expect(new ScalePicker().update(1.4, 0)).toBe(near)
     expect(new ScalePicker().update(14, 0)).toBe(middle)
     expect(new ScalePicker().update(30, 0)).toBe(far)
+  })
+  it('keeps small roads apart, with enough road ahead to react', () => {
+    const metresAhead = (speed: number) => new ScalePicker().update(speed, 0) * MARKER.y
+    expect(metresAhead(14)).toBe(216) // 50 km/h
+    expect(metresAhead(30)).toBe(432) // 108 km/h
+    expect(MARKER.y).toBe(MAP_HEIGHT * 0.75)
   })
   it('zooms out at once', () => {
     const picker = new ScalePicker()
